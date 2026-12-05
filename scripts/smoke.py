@@ -7,8 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from konteks.db import connect
-from konteks.schema import ensure_schema
+from loom.db import connect
+from loom.schema import ensure_schema
 
 
 def main() -> None:
@@ -18,7 +18,7 @@ def main() -> None:
     db.execute(
         "MERGE (p:Project {name: $name}) "
         "SET p.created_at = coalesce(p.created_at, $now)",
-        {"name": "konteks", "now": "2026-12-05T00:00:00Z"},
+        {"name": "loom", "now": "2026-12-05T00:00:00Z"},
     )
 
     rows = list(db.execute("MATCH (p:Project) RETURN p.name AS name ORDER BY name"))

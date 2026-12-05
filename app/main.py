@@ -1,4 +1,4 @@
-"""FastAPI app: graph API and web UI for Konteks."""
+"""FastAPI app: graph API and web UI for Loom."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.staticfiles import StaticFiles
 
-from konteks.context import context_for
-from konteks.db import connect
+from loom.context import context_for
+from loom.db import connect
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
 
-app = FastAPI(title="Konteks", version="0.1.0")
+app = FastAPI(title="Loom", version="0.1.0")
 
 _db = connect()
 _lock = threading.Lock()

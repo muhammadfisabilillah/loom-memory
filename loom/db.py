@@ -7,7 +7,7 @@ from pathlib import Path
 import relate
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_STORE = PROJECT_ROOT / "data" / "konteks.rl"
+DEFAULT_STORE = PROJECT_ROOT / "data" / "loom.rl"
 
 
 def resolve_store(store: str | Path | None = None) -> Path:

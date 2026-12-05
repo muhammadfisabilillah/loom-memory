@@ -4,7 +4,7 @@
 
 Answer one question well: **given a file or symbol, which context should an agent see?**
 
-Konteks unifies three context sources into a single Relate graph:
+Loom unifies three context sources into a single Relate graph:
 
 1. **Code** - files and the symbols they define, plus import edges.
 2. **Notes** - markdown notes, their wikilinks, and the code they mention.
@@ -56,7 +56,7 @@ memories attached to a symbol defined in the seed file surface at distance 2 as 
 
 ## Relate usage
 
-- **Store:** `data/konteks.rl` (single file) by default.
+- **Store:** `data/loom.rl` (single file) by default.
 - **Schema:** uniqueness constraints on node keys + a full-text index for notes and memories.
 - **Writes:** one transaction per ingestion run.
 - **Reads:** parameterized Cypher only (no string interpolation).

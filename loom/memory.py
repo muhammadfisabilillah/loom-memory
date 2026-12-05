@@ -1,4 +1,4 @@
-"""Store and link agent memories in the Konteks graph."""
+"""Store and link agent memories in the Loom graph."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def remember(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Remember something in Konteks.")
+    parser = argparse.ArgumentParser(description="Remember something in Loom.")
     parser.add_argument("text", help="what to remember")
     parser.add_argument("--about", action="append", default=[], help="file, symbol, note, or topic")
     parser.add_argument("--source", default="cli")

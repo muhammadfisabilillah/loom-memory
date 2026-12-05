@@ -1,4 +1,4 @@
-"""Command line interface for Konteks."""
+"""Command line interface for Loom."""
 
 from __future__ import annotations
 
@@ -46,8 +46,8 @@ def _context(args) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="konteks", description="Connected context for coding agents.")
-    parser.add_argument("--store", default=None, help="Relate store path (default: data/konteks.rl)")
+    parser = argparse.ArgumentParser(prog="loom", description="Connected context for coding agents.")
+    parser.add_argument("--store", default=None, help="Relate store path (default: data/loom.rl)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     ingest = sub.add_parser("ingest", help="ingest code and notes")

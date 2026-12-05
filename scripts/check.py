@@ -1,4 +1,4 @@
-"""Verify the Konteks graph: counts, idempotency, and context retrieval."""
+"""Verify the Loom graph: counts, idempotency, and context retrieval."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from konteks.context import context_for
-from konteks.db import connect
-from konteks.ingest_notes import ingest_notes
-from konteks.ingest_repo import ingest_repo
-from konteks.schema import ensure_schema
+from loom.context import context_for
+from loom.db import connect
+from loom.ingest_notes import ingest_notes
+from loom.ingest_repo import ingest_repo
+from loom.schema import ensure_schema
 
 ROOT = Path(__file__).resolve().parent.parent
-PROJECT = "konteks"
+PROJECT = "loom"
 
 
 def counts(db) -> dict:
@@ -42,13 +42,13 @@ def main() -> int:
     if first.get("File", 0) == 0:
         failures.append("no File nodes were ingested")
 
-    context = context_for(db, "konteks/db.py")
+    context = context_for(db, "loom/db.py")
     if not context:
-        failures.append("context query returned nothing for konteks/db.py")
+        failures.append("context query returned nothing for loom/db.py")
     kinds = {row["kind"] for row in context}
     for expected in ("File", "Symbol", "Memory"):
         if expected not in kinds:
-            failures.append(f"context for konteks/db.py is missing a {expected}")
+            failures.append(f"context for loom/db.py is missing a {expected}")
 
     if failures:
         for failure in failures:
@@ -56,7 +56,7 @@ def main() -> int:
         return 1
 
     print(f"PASS: {first}")
-    print(f"PASS: context for konteks/db.py returned {len(context)} nodes ({', '.join(sorted(kinds))})")
+    print(f"PASS: context for loom/db.py returned {len(context)} nodes ({', '.join(sorted(kinds))})")
     return 0
 
 

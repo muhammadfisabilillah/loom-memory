@@ -1,4 +1,4 @@
-"""Graph schema: constraints and indexes for the Konteks store."""
+"""Graph schema: constraints and indexes for the Loom store."""
 
 from __future__ import annotations
 

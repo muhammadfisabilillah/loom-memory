@@ -1,4 +1,4 @@
-"""Ingest a source repository into the Konteks graph."""
+"""Ingest a source repository into the Loom graph."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .util import detect_language, iter_source_files, node_id, relative_path
 
 
 def _module_name(rel_path: str) -> str:
-    """konteks/db.py -> konteks.db ; app/main.py -> app.main"""
+    """loom/db.py -> loom.db ; app/main.py -> app.main"""
     path = Path(rel_path)
     parts = list(path.with_suffix("").parts)
     if parts and parts[-1] == "__init__":
@@ -129,7 +129,7 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest a repository into Konteks.")
+    parser = argparse.ArgumentParser(description="Ingest a repository into Loom.")
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--project", default=None, help="project name")
     args = parser.parse_args()

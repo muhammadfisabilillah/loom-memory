@@ -19,12 +19,12 @@ Deadline: **Dec 11, 2026 18:00 PST** = **Dec 12, ~09:00 WIB**.
 ## Day 1 - Core graph + context query (DONE)
 
 Objective: one command ingests a workspace, one command answers
-"what context matters for this file?", both backed by `data/konteks.rl`.
+"what context matters for this file?", both backed by `data/loom.rl`.
 
 ### Block 1 - Repo ingestion
 
-- [x] `konteks/util.py`: stable node ids (`sha1(label + key)`), path normalization, language detection
-- [x] `konteks/ingest_repo.py`: walk the workspace, skipping `.git`, `.venv`, `data`, `__pycache__`
+- [x] `loom/util.py`: stable node ids (`sha1(label + key)`), path normalization, language detection
+- [x] `loom/ingest_repo.py`: walk the workspace, skipping `.git`, `.venv`, `data`, `__pycache__`
 - [x] MERGE `Project` and `File` nodes (`path`, `language`, `size`)
 - [x] Python: parse imports with `ast` and resolve them to `File` nodes -> `[:IMPORTS]`
 - [x] Python: parse functions/classes -> `Symbol` nodes -> `[:DEFINES]`
@@ -33,18 +33,18 @@ Objective: one command ingests a workspace, one command answers
 
 ### Block 2 - Notes and memories
 
-- [x] `konteks/ingest_notes.py`: scan `**/*.md`, MERGE `Note` (`title`, `path`, `text`)
+- [x] `loom/ingest_notes.py`: scan `**/*.md`, MERGE `Note` (`title`, `path`, `text`)
 - [x] `[[wikilinks]]` -> `[:LINKS_TO]`
 - [x] Mentions of known file paths -> `[:MENTIONS]`
-- [x] `konteks/memory.py`: `remember(text, about=[...])` -> `Memory` node + `[:ABOUT]`
-- [x] Acceptance: a note mentioning `konteks/db.py` creates a `MENTIONS` edge; a memory about `db.py` is queryable
+- [x] `loom/memory.py`: `remember(text, about=[...])` -> `Memory` node + `[:ABOUT]`
+- [x] Acceptance: a note mentioning `loom/db.py` creates a `MENTIONS` edge; a memory about `db.py` is queryable
 
 ### Block 3 - Context query
 
-- [x] `konteks/context.py`: `context_for(path, depth=3, limit=40)` returns ranked neighbours with distance and reason
-- [x] CLI: `python -m konteks ingest`, `python -m konteks remember "..."`, `python -m konteks context <path>`
+- [x] `loom/context.py`: `context_for(path, depth=3, limit=40)` returns ranked neighbours with distance and reason
+- [x] CLI: `python -m loom ingest`, `python -m loom remember "..."`, `python -m loom context <path>`
 - [x] Parameterized Cypher only, bounded results with `LIMIT`
-- [x] Acceptance: `context konteks/db.py` returns importing files, mentioning notes and memories, ordered by distance
+- [x] Acceptance: `context loom/db.py` returns importing files, mentioning notes and memories, ordered by distance
 
 ### Block 4 - Wrap up
 
@@ -54,9 +54,9 @@ Objective: one command ingests a workspace, one command answers
 
 ### Definition of done (Day 1)
 
-- [x] `python -m konteks ingest` builds the graph from one command
-- [x] `python -m konteks context <file>` returns connected context
-- [x] `data/konteks.rl` is committed and inspectable
+- [x] `python -m loom ingest` builds the graph from one command
+- [x] `python -m loom context <file>` returns connected context
+- [x] `data/loom.rl` is committed and inspectable
 - [x] `main` contains a working version
 
 ---

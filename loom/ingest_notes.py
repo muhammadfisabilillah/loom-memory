@@ -1,4 +1,4 @@
-"""Ingest markdown notes into the Konteks graph."""
+"""Ingest markdown notes into the Loom graph."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest markdown notes into Konteks.")
+    parser = argparse.ArgumentParser(description="Ingest markdown notes into Loom.")
     parser.add_argument("root", nargs="?", default=".", help="repository root")
     parser.add_argument("--project", default=None, help="project name")
     args = parser.parse_args()

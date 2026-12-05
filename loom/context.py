@@ -1,4 +1,4 @@
-"""Multi-hop context retrieval over the Konteks graph."""
+"""Multi-hop context retrieval over the Loom graph."""
 
 from __future__ import annotations
 

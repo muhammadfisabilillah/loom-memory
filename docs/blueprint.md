@@ -1,8 +1,8 @@
-# Konteks - Blueprint
+# Loom - Blueprint
 
 **A local context graph that connects your code, notes, and agent memories, so an AI agent retrieves the context that actually matters.**
 
-> "Konteks" is Indonesian for "context". It is a brand name; the product is language- and country-agnostic.
+> The name is a nod to a loom: separate threads (code, notes, memories) woven into one fabric of context. The product is language- and country-agnostic.
 
 ---
 
@@ -18,7 +18,7 @@ Most agent memory today is flat: embed text, search for similar text. That loses
 
 ## 2. The idea
 
-Konteks ingests those three sources into one embedded graph and answers a single question:
+loom ingests those three sources into one embedded graph and answers a single question:
 
 > **Given this file or symbol, what context should the agent see next?**
 
@@ -32,7 +32,7 @@ Retrieval follows relationships, not just text similarity. The result is a ranke
 
 ## 4. What makes it different
 
-| Typical agent memory | Konteks |
+| Typical agent memory | Loom |
 | --- | --- |
 | Flat vector store | Property graph + relationships |
 | "Similar text" | "Connected context", with a reason for each hit |
@@ -41,7 +41,7 @@ Retrieval follows relationships, not just text similarity. The result is a ranke
 
 ## 5. Product surface
 
-1. **CLI** - `konteks ingest`, `konteks remember`, `konteks context <file>`.
+1. **CLI** - `loom ingest`, `loom remember`, `loom context <file>`.
 2. **Web UI** - interactive graph view plus a context panel: click a file, see what connects to it and why.
 3. **Agent interface** (stretch) - an MCP tool exposing `context_for(path)` so any coding agent can call it.
 
@@ -81,7 +81,7 @@ Every node carries a deterministic `id`, so ingestion is idempotent: `MERGE`, ne
  ingest_repo  ingest_notes  memory.py
     \           |             /
      \          v            /
-      +--> Relate store <---+          data/konteks.rl
+      +--> Relate store <---+          data/loom.rl
            (Cypher graph)
                 |
                 v
@@ -94,7 +94,7 @@ Every node carries a deterministic `id`, so ingestion is idempotent: `MERGE`, ne
                  agent (MCP, stretch)
 ```
 
-- **Storage:** Relate, embedded, single file `data/konteks.rl`.
+- **Storage:** Relate, embedded, single file `data/loom.rl`.
 - **Writes:** one transaction per ingestion run, parameterized Cypher.
 - **Reads:** bounded multi-hop traversal, `LIMIT` always applied.
 
@@ -103,7 +103,7 @@ Every node carries a deterministic `id`, so ingestion is idempotent: `MERGE`, ne
 | Capability | Where it is used |
 | --- | --- |
 | Embedded engine | The whole product runs in-process, no server |
-| Single-file store | `data/konteks.rl`, portable and inspectable by judges |
+| Single-file store | `data/loom.rl`, portable and inspectable by judges |
 | Cypher | Schema, ingestion, multi-hop context queries |
 | Constraints and indexes | Uniqueness on node keys, full-text on notes and memories |
 | Transactions | Consistent ingestion of code, notes, and memories |
@@ -128,9 +128,9 @@ Direct neighbours win. A note that mentions an imported file still surfaces at d
 ## 10. Demo plan (2 minutes)
 
 1. **0:00-0:20** - Problem: agents forget, context is scattered.
-2. **0:20-0:50** - `konteks ingest` on a real open-source repo; show the graph growing in the UI.
+2. **0:20-0:50** - `loom ingest` on a real open-source repo; show the graph growing in the UI.
 3. **0:50-1:20** - Click a file: show importing files, mentioning notes, and a memory - each with a reason and distance.
-4. **1:20-1:40** - Add a memory live (`konteks remember`), re-query, see it appear.
+4. **1:20-1:40** - Add a memory live (`loom remember`), re-query, see it appear.
 5. **1:40-2:00** - Show the single store file, the README, and the Relate-powered stack. Close on the pitch.
 
 ## 11. Roadmap
@@ -162,4 +162,4 @@ Deadline: **Dec 11, 2026 18:00 PST**, which is **Dec 12, ~09:00 WIB**.
 - A judge can clone, install, ingest, and query in under five minutes.
 - The graph is visible and explainable in the UI.
 - Every context result has a reason: a path, a distance, a relationship.
-- `data/konteks.rl` is committed and inspectable without running anything.
+- `data/loom.rl` is committed and inspectable without running anything.
