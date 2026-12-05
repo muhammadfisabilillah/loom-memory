@@ -4,7 +4,7 @@
 
 | Day | Date | Goal | Done |
 | --- | --- | --- | --- |
-| 1 | Dec 5 | Core graph + context query (vertical slice) | [ ] |
+| 1 | Dec 5 | Core graph + context query (vertical slice) | [x] |
 | 2 | Dec 6 | Web UI (FastAPI + graph view) | [ ] |
 | 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [ ] |
 | 4 | Dec 8 | Polish: sample data, tests, error handling | [ ] |
@@ -16,7 +16,7 @@ Deadline: **Dec 11, 2026 18:00 PST** = **Dec 12, ~09:00 WIB**.
 
 ---
 
-## Day 1 - Core graph + context query
+## Day 1 - Core graph + context query (DONE)
 
 Objective: one command ingests a workspace, one command answers
 "what context matters for this file?", both backed by `data/konteks.rl`.
@@ -33,28 +33,39 @@ Objective: one command ingests a workspace, one command answers
 
 ### Block 2 - Notes and memories
 
-- [ ] `konteks/ingest_notes.py`: scan `**/*.md`, MERGE `Note` (`title`, `path`, `text`)
-- [ ] `[[wikilinks]]` -> `[:LINKS_TO]`
-- [ ] Mentions of known file paths -> `[:MENTIONS]`
-- [ ] `konteks/memory.py`: `remember(text, about=[...])` -> `Memory` node + `[:ABOUT]`
-- [ ] Acceptance: a note mentioning `konteks/db.py` creates a `MENTIONS` edge; a memory about `db.py` is queryable
+- [x] `konteks/ingest_notes.py`: scan `**/*.md`, MERGE `Note` (`title`, `path`, `text`)
+- [x] `[[wikilinks]]` -> `[:LINKS_TO]`
+- [x] Mentions of known file paths -> `[:MENTIONS]`
+- [x] `konteks/memory.py`: `remember(text, about=[...])` -> `Memory` node + `[:ABOUT]`
+- [x] Acceptance: a note mentioning `konteks/db.py` creates a `MENTIONS` edge; a memory about `db.py` is queryable
 
 ### Block 3 - Context query
 
-- [ ] `konteks/context.py`: `context_for(path, depth=3, limit=40)` returns ranked neighbours with distance and reason
-- [ ] CLI: `python -m konteks ingest`, `python -m konteks remember "..."`, `python -m konteks context <path>`
-- [ ] Parameterized Cypher only, bounded results with `LIMIT`
-- [ ] Acceptance: `context konteks/db.py` returns importing files, mentioning notes and memories, ordered by distance
+- [x] `konteks/context.py`: `context_for(path, depth=3, limit=40)` returns ranked neighbours with distance and reason
+- [x] CLI: `python -m konteks ingest`, `python -m konteks remember "..."`, `python -m konteks context <path>`
+- [x] Parameterized Cypher only, bounded results with `LIMIT`
+- [x] Acceptance: `context konteks/db.py` returns importing files, mentioning notes and memories, ordered by distance
 
 ### Block 4 - Wrap up
 
-- [ ] `scripts/check.py`: assertions for counts, idempotency and query output
-- [ ] Update README usage section
-- [ ] Commit on `dev`, run the check, merge into `main`, push both branches
+- [x] `scripts/check.py`: assertions for counts, idempotency and query output
+- [x] Update README usage section
+- [x] Commit on `dev`, run the check, merge into `main`, push both branches
 
 ### Definition of done (Day 1)
 
-- [ ] `python -m konteks ingest` builds the graph from one command
-- [ ] `python -m konteks context <file>` returns connected context
-- [ ] `data/konteks.rl` is committed and inspectable
-- [ ] `main` contains a working version
+- [x] `python -m konteks ingest` builds the graph from one command
+- [x] `python -m konteks context <file>` returns connected context
+- [x] `data/konteks.rl` is committed and inspectable
+- [x] `main` contains a working version
+
+---
+
+## Day 2 - Web UI
+
+- [ ] `app/main.py`: FastAPI app with `GET /api/graph`, `GET /api/context?key=...`, `GET /api/node/{id}`
+- [ ] `ui/index.html`: graph canvas (force layout) + context side panel
+- [ ] Click a node -> highlight neighbours and show reasons (distance + relationship path)
+- [ ] Search box: jump to a file or symbol
+- [ ] Serve the UI from FastAPI at `/`
+- [ ] Screenshot for the README

@@ -36,19 +36,31 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create the store and load the sample workspace:
+Create the store and load this workspace:
 
 ```bash
-python scripts/smoke.py
+python -m konteks ingest . --project konteks
 ```
 
-Then query the context for a file:
+Ask what context is connected to a file:
 
 ```bash
 python -m konteks context konteks/db.py
 ```
 
-Run the web UI:
+Remember something an agent learned, and attach it to code or a topic:
+
+```bash
+python -m konteks remember "The store lives at data/konteks.rl" --about konteks/db.py --project konteks
+```
+
+Run the checks (idempotency + context retrieval):
+
+```bash
+python scripts/check.py
+```
+
+The web UI is in progress and lands next:
 
 ```bash
 uvicorn app.main:app --reload
