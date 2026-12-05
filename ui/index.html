@@ -22,7 +22,12 @@
       <section class="canvas-wrap">
         <canvas id="graph"></canvas>
         <div id="legend" class="legend"></div>
-        <div class="hint">click a node to see why it is connected</div>
+        <div id="tooltip" class="tooltip"></div>
+        <div class="controls">
+          <button id="fit" title="Fit all nodes in view">Fit</button>
+          <button id="reheat" title="Restart the layout simulation">Reheat</button>
+        </div>
+        <div class="hint">drag to move &middot; scroll to zoom &middot; double-click to focus &middot; / to search</div>
       </section>
 
       <aside class="panel">

@@ -68,7 +68,8 @@ Objective: one command ingests a workspace, one command answers
 - [x] Click a node -> highlight neighbours and show reasons (distance + relationship path)
 - [x] Search box: jump to a file or symbol
 - [x] Serve the UI from FastAPI at `/`
-- [ ] Screenshot for the README
+- [x] Screenshot for the README (`docs/ui.png`)
+- [x] Interactive controls: drag nodes, pan, zoom, hover tooltip, per-kind filters, Fit/Reheat, dimming on selection
 
 Note: Relate connections are thread-affine, so the API endpoints are `async`
 and all queries run on the event-loop thread that opened the connection.

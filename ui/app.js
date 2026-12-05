@@ -10,6 +10,8 @@ const KIND_COLORS = {
 const WORLD = { w: 800, h: 600 };
 const canvas = document.getElementById("graph");
 const ctx = canvas.getContext("2d");
+const tooltip = document.getElementById("tooltip");
+const legend = document.getElementById("legend");
 
 const state = {
   nodes: [],
@@ -18,6 +20,12 @@ const state = {
   selected: null,
   highlighted: new Set(),
   hovered: null,
+  hiddenKinds: new Set(),
+  dragging: null,
+  panning: false,
+  moved: false,
+  pointer: { x: 0, y: 0 },
+  last: { x: 0, y: 0 },
 };
 
 const view = { scale: 1, ox: 0, oy: 0 };
@@ -82,12 +90,21 @@ async function loadGraph() {
 
 function renderLegend() {
   const kinds = [...new Set(state.nodes.map((node) => node.kind))].sort();
-  document.getElementById("legend").innerHTML = kinds
+  legend.innerHTML = kinds
     .map(
       (kind) =>
-        `<span><i class="dot" style="background:${KIND_COLORS[kind] || "#888"}"></i>${escapeHtml(kind)}</span>`
+        `<button class="legend-item${state.hiddenKinds.has(kind) ? " off" : ""}" data-kind="${escapeHtml(kind)}">` +
+        `<i class="dot" style="background:${KIND_COLORS[kind] || "#888"}"></i>${escapeHtml(kind)}</button>`
     )
     .join("");
+  legend.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const kind = button.dataset.kind;
+      if (state.hiddenKinds.has(kind)) state.hiddenKinds.delete(kind);
+      else state.hiddenKinds.add(kind);
+      renderLegend();
+    });
+  });
 }
 
 function resize() {
@@ -95,22 +112,34 @@ function resize() {
   canvas.width = Math.floor(canvas.clientWidth * dpr);
   canvas.height = Math.floor(canvas.clientHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fitView();
+}
+
+function fitView() {
   view.scale = Math.min(canvas.clientWidth / WORLD.w, canvas.clientHeight / WORLD.h) * 0.95;
   view.ox = (canvas.clientWidth - WORLD.w * view.scale) / 2;
   view.oy = (canvas.clientHeight - WORLD.h * view.scale) / 2;
 }
 
+const screenX = (x) => view.ox + x * view.scale;
+const screenY = (y) => view.oy + y * view.scale;
+const toWorld = (x, y) => ({ x: (x - view.ox) / view.scale, y: (y - view.oy) / view.scale });
+
+function isVisible(node) {
+  return !state.hiddenKinds.has(node.kind);
+}
+
 function simulate() {
-  alpha = Math.max(0.05, alpha * 0.995);
-  const nodes = state.nodes;
+  alpha = Math.max(0.04, alpha * 0.995);
+  const nodes = state.nodes.filter(isVisible);
   const repulsion = 520 * alpha;
 
   for (let i = 0; i < nodes.length; i += 1) {
     const a = nodes[i];
     for (let j = i + 1; j < nodes.length; j += 1) {
       const b = nodes[j];
-      let dx = a.x - b.x;
-      let dy = a.y - b.y;
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
       const d2 = dx * dx + dy * dy + 0.01;
       if (d2 > 160000) continue;
       const force = repulsion / d2;
@@ -124,7 +153,7 @@ function simulate() {
   for (const edge of state.edges) {
     const a = state.byId.get(edge.source);
     const b = state.byId.get(edge.target);
-    if (!a || !b) continue;
+    if (!a || !b || !isVisible(a) || !isVisible(b)) continue;
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const distance = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -142,32 +171,33 @@ function simulate() {
     node.vy *= 0.85;
     node.vx = Math.max(-8, Math.min(8, node.vx));
     node.vy = Math.max(-8, Math.min(8, node.vy));
+    if (node === state.dragging) continue;
     node.x = Math.max(20, Math.min(WORLD.w - 20, node.x + node.vx));
     node.y = Math.max(20, Math.min(WORLD.h - 20, node.y + node.vy));
   }
 }
-
-const screenX = (x) => view.ox + x * view.scale;
-const screenY = (y) => view.oy + y * view.scale;
 
 function radius(node) {
   return 4 + Math.sqrt(node.degree) * 1.9;
 }
 
 function draw() {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  ctx.clearRect(0, 0, width, height);
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  const hasSelection = Boolean(state.selected);
+  const now = performance.now();
 
   for (const edge of state.edges) {
     const a = state.byId.get(edge.source);
     const b = state.byId.get(edge.target);
-    if (!a || !b) continue;
+    if (!a || !b || !isVisible(a) || !isVisible(b)) continue;
     const active =
       state.selected === a.id ||
       state.selected === b.id ||
+      state.hovered === a.id ||
+      state.hovered === b.id ||
       (state.highlighted.has(a.id) && state.highlighted.has(b.id));
-    ctx.strokeStyle = active ? "rgba(79, 140, 255, 0.55)" : "rgba(120, 140, 170, 0.16)";
+    const dim = hasSelection && !active ? 0.12 : 1;
+    ctx.strokeStyle = active ? `rgba(79, 140, 255, ${0.6 * dim})` : `rgba(120, 140, 170, ${0.16 * dim})`;
     ctx.lineWidth = active ? 1.6 : 1;
     ctx.beginPath();
     ctx.moveTo(screenX(a.x), screenY(a.y));
@@ -176,28 +206,38 @@ function draw() {
   }
 
   for (const node of state.nodes) {
+    if (!isVisible(node)) continue;
     const x = screenX(node.x);
     const y = screenY(node.y);
     const r = radius(node);
     const selected = state.selected === node.id;
     const highlighted = state.highlighted.has(node.id);
+    const hovered = state.hovered === node.id;
+    const dimmed = hasSelection && !selected && !highlighted && !hovered;
 
-    if (selected || highlighted) {
+    if (selected) {
+      const pulse = r + 5 + Math.sin(now / 300) * 2;
+      ctx.beginPath();
+      ctx.arc(x, y, pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (highlighted) {
       ctx.beginPath();
       ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-      ctx.strokeStyle = selected ? "#ffffff" : "rgba(255, 255, 255, 0.45)";
-      ctx.lineWidth = selected ? 2 : 1;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = 1;
       ctx.stroke();
     }
 
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = KIND_COLORS[node.kind] || "#888";
-    ctx.globalAlpha = highlighted || selected ? 1 : 0.85;
+    ctx.globalAlpha = dimmed ? 0.2 : 1;
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    if (selected || highlighted || state.hovered === node.id || node.degree >= 5) {
+    if (!dimmed && (selected || highlighted || hovered || node.degree >= 5)) {
       const label = node.label.length > 26 ? `${node.label.slice(0, 25)}...` : node.label;
       ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
       ctx.fillStyle = selected ? "#ffffff" : "rgba(220, 230, 240, 0.85)";
@@ -213,13 +253,13 @@ function loop() {
 }
 
 function pick(px, py) {
-  const wx = (px - view.ox) / view.scale;
-  const wy = (py - view.oy) / view.scale;
+  const world = toWorld(px, py);
   let best = null;
   let bestDistance = Infinity;
   for (const node of state.nodes) {
-    const dx = node.x - wx;
-    const dy = node.y - wy;
+    if (!isVisible(node)) continue;
+    const dx = node.x - world.x;
+    const dy = node.y - world.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
     if (distance < radius(node) / view.scale + 6 && distance < bestDistance) {
       best = node;
@@ -229,18 +269,91 @@ function pick(px, py) {
   return best;
 }
 
-canvas.addEventListener("click", (event) => {
+function pointerPos(event) {
   const rect = canvas.getBoundingClientRect();
-  const node = pick(event.clientX - rect.left, event.clientY - rect.top);
-  if (node) selectNode(node.id);
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+canvas.addEventListener("mousedown", (event) => {
+  const pos = pointerPos(event);
+  const node = pick(pos.x, pos.y);
+  state.moved = false;
+  state.dragging = node || null;
+  state.panning = !node;
+  state.last = pos;
+  canvas.style.cursor = node ? "grabbing" : "grabbing";
 });
 
 canvas.addEventListener("mousemove", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  const node = pick(event.clientX - rect.left, event.clientY - rect.top);
-  state.hovered = node ? node.id : null;
-  canvas.style.cursor = node ? "pointer" : "default";
+  const pos = pointerPos(event);
+  const dx = pos.x - state.last.x;
+  const dy = pos.y - state.last.y;
+  if (Math.abs(dx) + Math.abs(dy) > 2) state.moved = true;
+
+  if (state.dragging) {
+    const world = toWorld(pos.x, pos.y);
+    state.dragging.x = Math.max(20, Math.min(WORLD.w - 20, world.x));
+    state.dragging.y = Math.max(20, Math.min(WORLD.h - 20, world.y));
+    state.dragging.vx = 0;
+    state.dragging.vy = 0;
+    hideTooltip();
+  } else if (state.panning && state.moved) {
+    view.ox += dx;
+    view.oy += dy;
+    hideTooltip();
+  } else {
+    const node = pick(pos.x, pos.y);
+    state.hovered = node ? node.id : null;
+    canvas.style.cursor = node ? "grab" : "default";
+    showTooltip(node, pos);
+  }
+  state.last = pos;
 });
+
+window.addEventListener("mouseup", () => {
+  if (state.dragging && !state.moved) selectNode(state.dragging.id);
+  else if (state.panning && !state.moved) clearSelection();
+  state.dragging = null;
+  state.panning = false;
+  canvas.style.cursor = "default";
+});
+
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const pos = pointerPos(event);
+  const before = toWorld(pos.x, pos.y);
+  const factor = Math.exp(-event.deltaY * 0.0015);
+  view.scale = Math.max(0.2, Math.min(5, view.scale * factor));
+  view.ox = pos.x - before.x * view.scale;
+  view.oy = pos.y - before.y * view.scale;
+}, { passive: false });
+
+canvas.addEventListener("dblclick", (event) => {
+  const pos = pointerPos(event);
+  const node = pick(pos.x, pos.y);
+  if (!node) return;
+  view.scale = 2.2;
+  view.ox = canvas.clientWidth / 2 - node.x * view.scale;
+  view.oy = canvas.clientHeight / 2 - node.y * view.scale;
+  selectNode(node.id);
+});
+
+function showTooltip(node, pos) {
+  if (!node) {
+    hideTooltip();
+    return;
+  }
+  tooltip.innerHTML =
+    `<b>${escapeHtml(node.label)}</b>` +
+    `<span>${escapeHtml(node.kind)} &middot; ${node.degree} connections</span>`;
+  tooltip.style.left = `${pos.x + 14}px`;
+  tooltip.style.top = `${pos.y + 14}px`;
+  tooltip.classList.add("show");
+}
+
+function hideTooltip() {
+  tooltip.classList.remove("show");
+}
 
 async function selectNode(id) {
   const node = state.byId.get(id);
@@ -253,6 +366,14 @@ async function selectNode(id) {
   const rows = await api(`/api/context?key=${encodeURIComponent(node.key)}&limit=40`);
   state.highlighted = new Set(rows.map((row) => `${row.kind}:${row.key}`));
   renderContext(rows);
+}
+
+function clearSelection() {
+  state.selected = null;
+  state.highlighted = new Set();
+  document.getElementById("selection").innerHTML =
+    `<h2>No node selected</h2><div class="meta">Click a node in the graph or search above.</div>`;
+  document.getElementById("context").innerHTML = "";
 }
 
 function renderContext(rows) {
@@ -313,6 +434,20 @@ async function loadStats() {
     .map((row) => `<span class="stat">${escapeHtml(row.label)} <b>${row.n}</b></span>`)
     .join("");
 }
+
+document.getElementById("fit").addEventListener("click", fitView);
+document.getElementById("reheat").addEventListener("click", () => {
+  alpha = 1;
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "/") {
+    event.preventDefault();
+    search.focus();
+  } else if (event.key === "Escape") {
+    clearSelection();
+  }
+});
 
 window.addEventListener("resize", resize);
 

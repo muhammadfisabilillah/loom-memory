@@ -17,6 +17,8 @@ The relationships that matter:
 
 That is the difference between "similar text" and "connected context": a memory about `db.py` is relevant to `ingest.py` because `ingest.py` imports `db.py`, even if the two texts share no words.
 
+![Konteks web UI](docs/ui.png)
+
 ## How it uses Relate
 
 - **Mode:** single file (`data/konteks.rl`) by default. A directory store is supported with `--store`.
