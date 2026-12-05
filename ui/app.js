@@ -21,6 +21,8 @@ const state = {
   highlighted: new Set(),
   hovered: null,
   hiddenKinds: new Set(),
+  cluster: true,
+  anchors: new Map(),
   dragging: null,
   panning: false,
   moved: false,
@@ -83,9 +85,26 @@ async function loadGraph() {
   }
   state.nodes = [...map.values()];
   state.byId = map;
+  state.anchors = kindAnchors();
   renderLegend();
   resize();
   requestAnimationFrame(loop);
+}
+
+function kindAnchors() {
+  const anchors = new Map([["Project", { x: WORLD.w / 2, y: WORLD.h / 2 }]]);
+  const kinds = [...new Set(state.nodes.map((node) => node.kind))].filter(
+    (kind) => kind !== "Project"
+  );
+  const radius = 235;
+  kinds.forEach((kind, index) => {
+    const angle = (index / kinds.length) * Math.PI * 2 - Math.PI / 2;
+    anchors.set(kind, {
+      x: WORLD.w / 2 + Math.cos(angle) * radius,
+      y: WORLD.h / 2 + Math.sin(angle) * radius,
+    });
+  });
+  return anchors;
 }
 
 function renderLegend() {
@@ -132,7 +151,7 @@ function isVisible(node) {
 function simulate() {
   alpha = Math.max(0.04, alpha * 0.995);
   const nodes = state.nodes.filter(isVisible);
-  const repulsion = 520 * alpha;
+  const repulsion = 900 * alpha;
 
   for (let i = 0; i < nodes.length; i += 1) {
     const a = nodes[i];
@@ -157,7 +176,7 @@ function simulate() {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-    const force = (distance - 90) * 0.02 * alpha;
+    const force = (distance - 115) * 0.018 * alpha;
     a.vx += (dx / distance) * force;
     a.vy += (dy / distance) * force;
     b.vx -= (dx / distance) * force;
@@ -165,8 +184,15 @@ function simulate() {
   }
 
   for (const node of nodes) {
-    node.vx += (WORLD.w / 2 - node.x) * 0.002;
-    node.vy += (WORLD.h / 2 - node.y) * 0.002;
+    if (state.cluster) {
+      const anchor = state.anchors.get(node.kind);
+      if (anchor) {
+        node.vx += (anchor.x - node.x) * 0.004;
+        node.vy += (anchor.y - node.y) * 0.004;
+      }
+    }
+    node.vx += (WORLD.w / 2 - node.x) * 0.0015;
+    node.vy += (WORLD.h / 2 - node.y) * 0.0015;
     node.vx *= 0.85;
     node.vy *= 0.85;
     node.vx = Math.max(-8, Math.min(8, node.vx));
@@ -181,8 +207,48 @@ function radius(node) {
   return 4 + Math.sqrt(node.degree) * 1.9;
 }
 
+function hexToRgb(hex) {
+  const value = hex.replace("#", "");
+  return {
+    r: parseInt(value.slice(0, 2), 16),
+    g: parseInt(value.slice(2, 4), 16),
+    b: parseInt(value.slice(4, 6), 16),
+  };
+}
+
+function mix(hex, target, amount) {
+  const source = hexToRgb(hex);
+  const to = hexToRgb(target);
+  const channel = (a, b) => Math.round(a + (b - a) * amount);
+  return `rgb(${channel(source.r, to.r)}, ${channel(source.g, to.g)}, ${channel(source.b, to.b)})`;
+}
+
+function roundRect(context, x, y, width, height, radius) {
+  context.beginPath();
+  context.moveTo(x + radius, y);
+  context.arcTo(x + width, y, x + width, y + height, radius);
+  context.arcTo(x + width, y + height, x, y + height, radius);
+  context.arcTo(x, y + height, x, y, radius);
+  context.arcTo(x, y, x + width, y, radius);
+  context.closePath();
+}
+
 function draw() {
-  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const background = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    60,
+    width / 2,
+    height / 2,
+    Math.max(width, height)
+  );
+  background.addColorStop(0, "#111b28");
+  background.addColorStop(1, "#080c12");
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+
   const hasSelection = Boolean(state.selected);
   const now = performance.now();
 
@@ -199,9 +265,22 @@ function draw() {
     const dim = hasSelection && !active ? 0.12 : 1;
     ctx.strokeStyle = active ? `rgba(79, 140, 255, ${0.6 * dim})` : `rgba(120, 140, 170, ${0.16 * dim})`;
     ctx.lineWidth = active ? 1.6 : 1;
+    const x1 = screenX(a.x);
+    const y1 = screenY(a.y);
+    const x2 = screenX(b.x);
+    const y2 = screenY(b.y);
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = Math.sqrt(dx * dx + dy * dy) || 1;
+    const bend = Math.min(18, length * 0.12);
     ctx.beginPath();
-    ctx.moveTo(screenX(a.x), screenY(a.y));
-    ctx.lineTo(screenX(b.x), screenY(b.y));
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(
+      (x1 + x2) / 2 - (dy / length) * bend,
+      (y1 + y2) / 2 + (dx / length) * bend,
+      x2,
+      y2
+    );
     ctx.stroke();
   }
 
@@ -230,18 +309,31 @@ function draw() {
       ctx.stroke();
     }
 
+    const color = KIND_COLORS[node.kind] || "#888";
+    const gradient = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.2, x, y, r);
+    gradient.addColorStop(0, mix(color, "#ffffff", 0.45));
+    gradient.addColorStop(1, color);
+    ctx.globalAlpha = dimmed ? 0.2 : 1;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = selected || hovered ? 18 : 8;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = KIND_COLORS[node.kind] || "#888";
-    ctx.globalAlpha = dimmed ? 0.2 : 1;
+    ctx.fillStyle = gradient;
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
 
     if (!dimmed && (selected || highlighted || hovered || node.degree >= 5)) {
       const label = node.label.length > 26 ? `${node.label.slice(0, 25)}...` : node.label;
       ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-      ctx.fillStyle = selected ? "#ffffff" : "rgba(220, 230, 240, 0.85)";
-      ctx.fillText(label, x + r + 5, y + 4);
+      if (selected || hovered) {
+        const textWidth = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(8, 12, 18, 0.85)";
+        roundRect(ctx, x + r + 3, y - 9, textWidth + 10, 18, 5);
+        ctx.fill();
+      }
+      ctx.fillStyle = selected ? "#ffffff" : "rgba(220, 230, 240, 0.9)";
+      ctx.fillText(label, x + r + 8, y + 4);
     }
   }
 }
@@ -437,6 +529,11 @@ async function loadStats() {
 
 document.getElementById("fit").addEventListener("click", fitView);
 document.getElementById("reheat").addEventListener("click", () => {
+  alpha = 1;
+});
+document.getElementById("cluster").addEventListener("click", (event) => {
+  state.cluster = !state.cluster;
+  event.currentTarget.classList.toggle("active", state.cluster);
   alpha = 1;
 });
 

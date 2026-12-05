@@ -70,6 +70,7 @@ Objective: one command ingests a workspace, one command answers
 - [x] Serve the UI from FastAPI at `/`
 - [x] Screenshot for the README (`docs/ui.png`)
 - [x] Interactive controls: drag nodes, pan, zoom, hover tooltip, per-kind filters, Fit/Reheat, dimming on selection
+- [x] Visual polish: kind-based clustering (toggle), curved edges, gradient nodes with glow, label pills, radial background
 
 Note: Relate connections are thread-affine, so the API endpoints are `async`
 and all queries run on the event-loop thread that opened the connection.

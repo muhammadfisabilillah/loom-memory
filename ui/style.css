@@ -299,6 +299,12 @@ input[type="search"]:focus {
   color: #ffffff;
 }
 
+.controls button.active {
+  border-color: var(--accent);
+  background: #16243a;
+  color: #ffffff;
+}
+
 .tooltip {
   position: absolute;
   pointer-events: none;
