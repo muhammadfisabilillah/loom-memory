@@ -23,13 +23,13 @@ Objective: one command ingests a workspace, one command answers
 
 ### Block 1 - Repo ingestion
 
-- [ ] `konteks/util.py`: stable node ids (`sha1(label + key)`), path normalization, language detection
-- [ ] `konteks/ingest_repo.py`: walk the workspace, skipping `.git`, `.venv`, `data`, `__pycache__`
-- [ ] MERGE `Project` and `File` nodes (`path`, `language`, `size`)
-- [ ] Python: parse imports with `ast` and resolve them to `File` nodes -> `[:IMPORTS]`
-- [ ] Python: parse functions/classes -> `Symbol` nodes -> `[:DEFINES]`
-- [ ] Idempotency: running ingestion twice must not change node counts
-- [ ] Acceptance: run on this repo; `MATCH (f:File) RETURN count(f)` equals the file count; second run gives the same number
+- [x] `konteks/util.py`: stable node ids (`sha1(label + key)`), path normalization, language detection
+- [x] `konteks/ingest_repo.py`: walk the workspace, skipping `.git`, `.venv`, `data`, `__pycache__`
+- [x] MERGE `Project` and `File` nodes (`path`, `language`, `size`)
+- [x] Python: parse imports with `ast` and resolve them to `File` nodes -> `[:IMPORTS]`
+- [x] Python: parse functions/classes -> `Symbol` nodes -> `[:DEFINES]`
+- [x] Idempotency: running ingestion twice must not change node counts
+- [x] Acceptance: run on this repo; `MATCH (f:File) RETURN count(f)` equals the file count; second run gives the same number
 
 ### Block 2 - Notes and memories
 

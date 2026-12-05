@@ -18,7 +18,7 @@ def main() -> None:
     db.execute(
         "MERGE (p:Project {name: $name}) "
         "SET p.created_at = coalesce(p.created_at, $now)",
-        {"name": "neo4-hackathon", "now": "2026-12-05T00:00:00Z"},
+        {"name": "konteks", "now": "2026-12-05T00:00:00Z"},
     )
 
     rows = list(db.execute("MATCH (p:Project) RETURN p.name AS name ORDER BY name"))
