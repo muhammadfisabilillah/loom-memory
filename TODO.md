@@ -93,3 +93,14 @@ and all queries run on the event-loop thread that opened the connection.
 - [x] A query finds the right memory with the vector index
 - [x] Hybrid context merges graph neighbours and vector hits
 - [x] A coding agent can call the same tools over MCP
+
+---
+
+## Day 4 - Polish
+
+- [x] UI semantic search: `/api/memories` + memory results in the search box (with score)
+- [x] `/health` and `/api/health` endpoints
+- [x] Tests for `embed()`: dimensions, L2 normalisation, determinism, no missing memory embeddings
+- [x] Demo script draft (`docs/demo-script.md`)
+- [ ] Richer demo data
+- [ ] Final README pass

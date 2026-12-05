@@ -183,6 +183,28 @@ input[type="search"]:focus {
   background: #1b2533;
 }
 
+.results-header {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  padding: 8px 8px 2px;
+  pointer-events: none;
+}
+
+.result-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score {
+  color: var(--accent);
+  font-size: 10px;
+  flex: 0 0 auto;
+}
+
 .selection {
   padding: 14px 14px 6px;
 }

@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from loom.context import context_for
 from loom.db import connect
+from loom.retrieve import search_memories
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
@@ -88,6 +89,20 @@ async def search(q: str, limit: int = Query(20, ge=1, le=100)) -> list[dict]:
 @app.get("/api/stats")
 async def stats() -> list[dict]:
     return query("MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n ORDER BY label")
+
+
+@app.get("/api/memories")
+async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
+    if not q.strip():
+        return []
+    with _lock:
+        return search_memories(_db, q, limit)
+
+
+@app.get("/api/health")
+@app.get("/health")
+async def health() -> dict:
+    return {"status": "ok", "service": "loom"}
 
 
 app.mount("/", StaticFiles(directory=UI, html=True), name="ui")

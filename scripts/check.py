@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from loom.context import context_for
 from loom.db import connect
+from loom.embed import DIM, embed
 from loom.ingest_notes import ingest_notes
 from loom.ingest_repo import ingest_repo
 from loom.memory import backfill_embeddings
@@ -53,6 +54,19 @@ def main() -> int:
             failures.append(f"context for loom/db.py is missing a {expected}")
 
     backfill_embeddings(db)
+    vector = embed("the web server")
+    if len(vector) != DIM:
+        failures.append(f"embed() returned {len(vector)} dimensions, expected {DIM}")
+    if abs(sum(component * component for component in vector) - 1.0) > 1e-6:
+        failures.append("embed() output is not L2-normalised")
+    if embed("same text") != embed("same text"):
+        failures.append("embed() is not deterministic")
+    missing = list(
+        db.execute("MATCH (m:Memory) WHERE m.embedding IS NULL RETURN count(m) AS n")
+    )[0]["n"]
+    if missing:
+        failures.append(f"{missing} memories are missing an embedding")
+
     hits = search_memories(db, "where is the web server defined", 3)
     if not hits:
         failures.append("vector search returned no memories")

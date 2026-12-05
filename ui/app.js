@@ -505,17 +505,45 @@ async function runSearch() {
   const q = search.value.trim();
   results.innerHTML = "";
   if (!q) return;
-  const rows = await api(`/api/search?q=${encodeURIComponent(q)}`);
-  for (const row of rows) {
+  try {
+    const [rows, memories] = await Promise.all([
+      api(`/api/search?q=${encodeURIComponent(q)}`),
+      api(`/api/memories?q=${encodeURIComponent(q)}&limit=5`),
+    ]);
+    for (const row of rows) {
+      const item = document.createElement("li");
+      item.innerHTML =
+        `<span class="dot" style="background:${KIND_COLORS[row.kind] || "#888"}"></span>` +
+        `<span class="result-label">${escapeHtml(row.label)}</span>`;
+      item.addEventListener("click", () => {
+        results.innerHTML = "";
+        search.value = row.label;
+        selectNode(`${row.kind}:${row.key}`);
+      });
+      results.appendChild(item);
+    }
+    if (memories.length) {
+      const header = document.createElement("li");
+      header.className = "results-header";
+      header.textContent = "Memories \u00b7 semantic";
+      results.appendChild(header);
+      for (const memory of memories) {
+        const item = document.createElement("li");
+        item.innerHTML =
+          `<span class="dot" style="background:${KIND_COLORS.Memory}"></span>` +
+          `<span class="result-label">${escapeHtml(memory.text)}</span>` +
+          `<span class="score">${memory.score.toFixed(2)}</span>`;
+        item.addEventListener("click", () => {
+          results.innerHTML = "";
+          search.value = memory.text;
+          selectNode(`Memory:${memory.id}`);
+        });
+        results.appendChild(item);
+      }
+    }
+  } catch (error) {
     const item = document.createElement("li");
-    item.innerHTML =
-      `<span class="dot" style="background:${KIND_COLORS[row.kind] || "#888"}"></span>` +
-      `<span>${escapeHtml(row.label)}</span>`;
-    item.addEventListener("click", () => {
-      results.innerHTML = "";
-      search.value = row.label;
-      selectNode(`${row.kind}:${row.key}`);
-    });
+    item.textContent = "Search failed. Is the server running?";
     results.appendChild(item);
   }
 }
