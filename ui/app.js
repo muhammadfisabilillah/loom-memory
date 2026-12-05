@@ -33,6 +33,11 @@ const state = {
 const view = { scale: 1, ox: 0, oy: 0 };
 let alpha = 1;
 
+window.addEventListener("error", (event) => {
+  const hint = document.querySelector(".hint");
+  if (hint) hint.textContent = `JS error: ${event.message}`;
+});
+
 async function api(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(await res.text());
@@ -47,14 +52,12 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-function addNode(map, key, kind, label) {
-  const id = `${kind}:${key}`;
-  if (!map.has(id)) {
-    map.set(id, {
-      id,
-      key,
-      kind,
-      label: String(label ?? key).slice(0, 120),
+async function loadGraph() {
+  const data = await api("/api/graph");
+  const map = new Map();
+  for (const node of data.nodes) {
+    map.set(node.id, {
+      ...node,
       x: WORLD.w / 2 + (Math.random() - 0.5) * 300,
       y: WORLD.h / 2 + (Math.random() - 0.5) * 300,
       vx: 0,
@@ -62,20 +65,8 @@ function addNode(map, key, kind, label) {
       degree: 0,
     });
   }
-  return map.get(id);
-}
-
-async function loadGraph() {
-  const data = await api("/api/graph");
-  const map = new Map();
   for (const edge of data.edges) {
-    addNode(map, edge.source, edge.source_kind, edge.source_label);
-    addNode(map, edge.target, edge.target_kind, edge.target_label);
-    state.edges.push({
-      source: `${edge.source_kind}:${edge.source}`,
-      target: `${edge.target_kind}:${edge.target}`,
-      rel: edge.rel,
-    });
+    state.edges.push({ source: edge.source, target: edge.target, rel: edge.rel });
   }
   for (const edge of state.edges) {
     const source = map.get(edge.source);
@@ -208,7 +199,13 @@ function radius(node) {
 }
 
 function hexToRgb(hex) {
-  const value = hex.replace("#", "");
+  let value = hex.replace("#", "");
+  if (value.length === 3) {
+    value = value
+      .split("")
+      .map((character) => character + character)
+      .join("");
+  }
   return {
     r: parseInt(value.slice(0, 2), 16),
     g: parseInt(value.slice(2, 4), 16),
