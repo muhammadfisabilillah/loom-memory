@@ -79,7 +79,7 @@ export default function App() {
         ]);
         setResults(rows);
         setMemoryHits(memories);
-      } catch (error) {
+      } catch {
         setResults([]);
         setMemoryHits([]);
       } finally {
@@ -109,7 +109,7 @@ export default function App() {
     try {
       const rows = await getContext(node.key);
       setContext(rows);
-    } catch (error) {
+    } catch {
       setContext([]);
     }
   }

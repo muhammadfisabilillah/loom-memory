@@ -8,7 +8,7 @@ function kindAnchors(nodes) {
   const kinds = [...new Set(nodes.map((node) => node.kind))].filter(
     (kind) => kind !== "Project"
   );
-  const radius = 235;
+  const radius = 230;
   kinds.forEach((kind, index) => {
     const angle = (index / kinds.length) * Math.PI * 2 - Math.PI / 2;
     anchors.set(kind, {
@@ -86,6 +86,7 @@ export default function GraphCanvas({
   const alphaRef = useRef(1);
   const fitRef = useRef(false);
   const reheatRef = useRef(false);
+  const settleRef = useRef(0);
   const onSelectRef = useRef(onSelect);
 
   useEffect(() => {
@@ -95,12 +96,17 @@ export default function GraphCanvas({
   useEffect(() => {
     const state = stateRef.current;
     const previous = new Map(state.nodes.map((node) => [node.id, node]));
+    const anchors = kindAnchors(graph.nodes);
     const nodes = graph.nodes.map((node) => {
       const old = previous.get(node.id);
+      if (old) return { ...old, ...node, vx: 0, vy: 0, degree: 0 };
+      const anchor = anchors.get(node.kind) || { x: WORLD.w / 2, y: WORLD.h / 2 };
+      const angle = Math.random() * Math.PI * 2;
+      const spread = 20 + Math.random() * 55;
       return {
         ...node,
-        x: old ? old.x : WORLD.w / 2 + (Math.random() - 0.5) * 300,
-        y: old ? old.y : WORLD.h / 2 + (Math.random() - 0.5) * 300,
+        x: anchor.x + Math.cos(angle) * spread,
+        y: anchor.y + Math.sin(angle) * spread,
         vx: 0,
         vy: 0,
         degree: 0,
@@ -116,8 +122,10 @@ export default function GraphCanvas({
     state.nodes = nodes;
     state.edges = graph.edges;
     state.byId = byId;
-    state.anchors = kindAnchors(nodes);
+    state.anchors = anchors;
     fitRef.current = true;
+    alphaRef.current = 1;
+    settleRef.current = 600;
   }, [graph]);
 
   useEffect(() => {
@@ -143,7 +151,6 @@ export default function GraphCanvas({
   useEffect(() => {
     reheatRef.current = true;
   }, [reheatToken]);
-
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas.getContext("2d");
@@ -201,10 +208,11 @@ export default function GraphCanvas({
     };
 
     const simulate = () => {
-      alphaRef.current = Math.max(0.04, alphaRef.current * 0.995);
+      alphaRef.current = Math.max(0.12, alphaRef.current * 0.997);
       const alpha = alphaRef.current;
       const nodes = state.nodes.filter(isVisible);
-      const repulsion = 900 * alpha;
+      const charge = 900 * alpha;
+
       for (let i = 0; i < nodes.length; i += 1) {
         const a = nodes[i];
         for (let j = i + 1; j < nodes.length; j += 1) {
@@ -212,14 +220,18 @@ export default function GraphCanvas({
           const dx = a.x - b.x;
           const dy = a.y - b.y;
           const d2 = dx * dx + dy * dy + 0.01;
-          if (d2 > 160000) continue;
-          const force = repulsion / d2;
-          a.vx += dx * force;
-          a.vy += dy * force;
-          b.vx -= dx * force;
-          b.vy -= dy * force;
+          if (d2 > 200000) continue;
+          const d = Math.sqrt(d2);
+          const force = Math.min(charge / d2, 0.35);
+          const fx = (dx / d) * force;
+          const fy = (dy / d) * force;
+          a.vx += fx;
+          a.vy += fy;
+          b.vx -= fx;
+          b.vy -= fy;
         }
       }
+
       for (const edge of state.edges) {
         const a = state.byId.get(edge.source);
         const b = state.byId.get(edge.target);
@@ -227,29 +239,39 @@ export default function GraphCanvas({
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = (distance - 115) * 0.018 * alpha;
-        a.vx += (dx / distance) * force;
-        a.vy += (dy / distance) * force;
-        b.vx -= (dx / distance) * force;
-        b.vy -= (dy / distance) * force;
+        const force = (distance - 70) * 0.0075 * alpha;
+        const fx = (dx / distance) * force;
+        const fy = (dy / distance) * force;
+        a.vx += fx;
+        a.vy += fy;
+        b.vx -= fx;
+        b.vy -= fy;
       }
+
+      const margin = 46;
       for (const node of nodes) {
         if (state.cluster) {
           const anchor = state.anchors.get(node.kind);
           if (anchor) {
-            node.vx += (anchor.x - node.x) * 0.004;
-            node.vy += (anchor.y - node.y) * 0.004;
+            node.vx += (anchor.x - node.x) * 0.0035;
+            node.vy += (anchor.y - node.y) * 0.0035;
           }
         }
-        node.vx += (WORLD.w / 2 - node.x) * 0.0015;
-        node.vy += (WORLD.h / 2 - node.y) * 0.0015;
-        node.vx *= 0.85;
-        node.vy *= 0.85;
-        node.vx = Math.max(-8, Math.min(8, node.vx));
-        node.vy = Math.max(-8, Math.min(8, node.vy));
+        node.vx += (WORLD.w / 2 - node.x) * 0.0009;
+        node.vy += (WORLD.h / 2 - node.y) * 0.0009;
+
+        if (node.x < margin) node.vx += (margin - node.x) * 0.06;
+        if (node.x > WORLD.w - margin) node.vx -= (node.x - (WORLD.w - margin)) * 0.06;
+        if (node.y < margin) node.vy += (margin - node.y) * 0.06;
+        if (node.y > WORLD.h - margin) node.vy -= (node.y - (WORLD.h - margin)) * 0.06;
+
+        node.vx *= 0.72;
+        node.vy *= 0.72;
+        node.vx = Math.max(-6, Math.min(6, node.vx));
+        node.vy = Math.max(-6, Math.min(6, node.vy));
         if (node === state.dragging) continue;
-        node.x = Math.max(20, Math.min(WORLD.w - 20, node.x + node.vx));
-        node.y = Math.max(20, Math.min(WORLD.h - 20, node.y + node.vy));
+        node.x += node.vx;
+        node.y += node.vy;
       }
     };
 
@@ -282,11 +304,11 @@ export default function GraphCanvas({
           state.hovered === a.id ||
           state.hovered === b.id ||
           (state.highlighted.has(a.id) && state.highlighted.has(b.id));
-        const dim = hasSelection && !active ? 0.12 : 1;
+        const dim = hasSelection && !active ? 0.1 : 1;
         context.strokeStyle = active
-          ? `rgba(79, 140, 255, ${0.6 * dim})`
-          : `rgba(120, 140, 170, ${0.16 * dim})`;
-        context.lineWidth = active ? 1.6 : 1;
+          ? `rgba(79, 140, 255, ${0.65 * dim})`
+          : `rgba(120, 140, 170, ${0.14 * dim})`;
+        context.lineWidth = active ? 1.7 : 1;
         const x1 = screenX(a.x);
         const y1 = screenY(a.y);
         const x2 = screenX(b.x);
@@ -294,7 +316,7 @@ export default function GraphCanvas({
         const dx = x2 - x1;
         const dy = y2 - y1;
         const length = Math.sqrt(dx * dx + dy * dy) || 1;
-        const bend = Math.min(18, length * 0.12);
+        const bend = Math.min(22, length * 0.14);
         context.beginPath();
         context.moveTo(x1, y1);
         context.quadraticCurveTo(
@@ -305,6 +327,8 @@ export default function GraphCanvas({
         );
         context.stroke();
       }
+
+      const labels = [];
 
       for (const node of state.nodes) {
         if (!isVisible(node)) continue;
@@ -342,9 +366,9 @@ export default function GraphCanvas({
         );
         gradient.addColorStop(0, mix(color, "#ffffff", 0.45));
         gradient.addColorStop(1, color);
-        context.globalAlpha = dimmed ? 0.2 : 1;
+        context.globalAlpha = dimmed ? 0.18 : 1;
         context.shadowColor = color;
-        context.shadowBlur = selected || hovered ? 18 : 8;
+        context.shadowBlur = selected || hovered ? 20 : 9;
         context.beginPath();
         context.arc(x, y, r, 0, Math.PI * 2);
         context.fillStyle = gradient;
@@ -352,29 +376,47 @@ export default function GraphCanvas({
         context.shadowBlur = 0;
         context.globalAlpha = 1;
 
-        if (!dimmed && (selected || highlighted || hovered || node.degree >= 5)) {
-          const label = truncate(node.label, 26);
-          context.font = "11px ui-sans-serif, system-ui, sans-serif";
-          if (selected || hovered) {
-            const textWidth = context.measureText(label).width;
-            context.fillStyle = "rgba(8, 12, 18, 0.85)";
-            roundRect(context, x + r + 3, y - 9, textWidth + 10, 18, 5);
-            context.fill();
-          }
-          context.fillStyle = selected ? "#ffffff" : "rgba(220, 230, 240, 0.9)";
-          context.fillText(label, x + r + 8, y + 4);
+        if (!dimmed && (selected || highlighted || hovered || node.degree >= 6)) {
+          labels.push({
+            node,
+            x,
+            y,
+            r,
+            priority: (selected ? 3 : 0) + (hovered ? 2 : 0) + (highlighted ? 1 : 0),
+          });
         }
       }
 
+      labels.sort((a, b) => b.priority - a.priority || b.node.degree - a.node.degree);      const boxes = [];
+      context.font = "11px ui-sans-serif, system-ui, sans-serif";
+      for (const item of labels) {
+        const label = truncate(item.node.label, 26);
+        const textWidth = context.measureText(label).width;
+        const box = { x: item.x + item.r + 4, y: item.y - 8, w: textWidth + 10, h: 16 };
+        const overlaps = boxes.some(
+          (other) =>
+            box.x < other.x + other.w &&
+            box.x + box.w > other.x &&
+            box.y < other.y + other.h &&
+            box.y + box.h > other.y
+        );
+        if (overlaps && item.priority === 0) continue;
+        boxes.push(box);
+        const selected = state.selected === item.node.id;
+        context.fillStyle = selected ? "rgba(79, 140, 255, 0.22)" : "rgba(8, 12, 18, 0.72)";
+        roundRect(context, box.x - 3, box.y, box.w, box.h, 5);
+        context.fill();
+        context.fillStyle = selected ? "#ffffff" : "rgba(220, 230, 240, 0.88)";
+        context.fillText(label, box.x + 2, box.y + 11);
+      }
+
       const hoveredNode = state.hovered ? state.byId.get(state.hovered) : null;
-      if (hoveredNode) {
-        const label = truncate(hoveredNode.label, 42);
+      if (hoveredNode) {        const label = truncate(hoveredNode.label, 42);
         const sub = `${hoveredNode.kind} \u00b7 ${hoveredNode.degree} connections`;
-        context.font = "11px ui-sans-serif, system-ui, sans-serif";
         const boxWidth =
           Math.max(context.measureText(label).width, context.measureText(sub).width) + 16;
         const boxHeight = 38;
-        let boxX = screenX(hoveredNode.x) + radius(hoveredNode) + 8;
+        let boxX = screenX(hoveredNode.x) + radius(hoveredNode) + 10;
         let boxY = screenY(hoveredNode.y) - 10;
         boxX = Math.max(8, Math.min(width - boxWidth - 8, boxX));
         boxY = Math.max(8, Math.min(height - boxHeight - 8, boxY));
@@ -398,7 +440,13 @@ export default function GraphCanvas({
       }
       if (reheatRef.current) {
         alphaRef.current = 1;
+        settleRef.current = 300;
         reheatRef.current = false;
+      }
+      if (settleRef.current > 0) {
+        const steps = settleRef.current;
+        settleRef.current = 0;
+        for (let step = 0; step < steps; step += 1) simulate();
       }
       simulate();
       draw();
@@ -424,8 +472,8 @@ export default function GraphCanvas({
 
       if (state.dragging) {
         const world = toWorld(pos.x, pos.y);
-        state.dragging.x = Math.max(20, Math.min(WORLD.w - 20, world.x));
-        state.dragging.y = Math.max(20, Math.min(WORLD.h - 20, world.y));
+        state.dragging.x = world.x;
+        state.dragging.y = world.y;
         state.dragging.vx = 0;
         state.dragging.vy = 0;
       } else if (state.panning && state.moved) {
