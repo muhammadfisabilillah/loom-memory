@@ -1,49 +1,13 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Loom - connected context</title>
-    <link rel="stylesheet" href="/style.css" />
+    <script type="module" crossorigin src="/assets/index-DXp8r__8.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CahXct9x.css">
   </head>
   <body>
-    <header>
-      <div class="brand">
-        <span class="logo">&#9672;</span>
-        <div>
-          <h1>Loom</h1>
-          <p>connected context for coding agents</p>
-        </div>
-      </div>
-      <div id="stats" class="stats"></div>
-    </header>
-
-    <main>
-      <section class="canvas-wrap">
-        <canvas id="graph"></canvas>
-        <div id="legend" class="legend"></div>
-        <div id="tooltip" class="tooltip"></div>
-        <div class="controls">
-          <button id="fit" title="Fit all nodes in view">Fit</button>
-          <button id="cluster" class="active" title="Group nodes by kind">Cluster</button>
-          <button id="reheat" title="Restart the layout simulation">Reheat</button>
-        </div>
-        <div class="hint">drag to move &middot; scroll to zoom &middot; double-click to focus &middot; / to search</div>
-      </section>
-
-      <aside class="panel">
-        <div class="search">
-          <input id="search" type="search" placeholder="Search a file, symbol, note..." autocomplete="off" />
-          <ul id="results" class="results"></ul>
-        </div>
-        <div id="selection" class="selection">
-          <h2>No node selected</h2>
-          <div class="meta">Click a node in the graph or search above.</div>
-        </div>
-        <ul id="context" class="context"></ul>
-      </aside>
-    </main>
-
-    <script src="/app.js"></script>
+    <div id="root"></div>
   </body>
 </html>

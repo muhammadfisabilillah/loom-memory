@@ -62,11 +62,20 @@ Run the checks (idempotency + context retrieval):
 python scripts/check.py
 ```
 
-Run the web UI:
+Run the web UI (prebuilt into `ui/`, so no Node needed):
 
 ```bash
 uvicorn app.main:app --reload
 # open http://127.0.0.1:8000
+```
+
+For frontend development (React + Vite in `web/`):
+
+```bash
+cd web
+npm install
+npm run dev      # proxy /api to the FastAPI server
+npm run build    # writes the production build into ../ui
 ```
 
 Search memories by meaning (vector index):
@@ -97,10 +106,11 @@ The MCP server exposes three tools: `context`, `remember`, and `search`.
 
 ```
 loom/               Python package (ingestion, graph queries, CLI)
-app/                FastAPI app serving the graph UI
-ui/                 Static web UI
-scripts/            Smoke test and demo data loaders
-docs/               Architecture and graph schema notes
+app/                FastAPI app serving the graph API and UI
+web/                React + Vite frontend (source)
+ui/                 Built frontend, served by FastAPI
+scripts/            Smoke test, checks, PDF builder
+docs/               Architecture, blueprint, demo script
 data/               The persistent Relate store
 ```
 

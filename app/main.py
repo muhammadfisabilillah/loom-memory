@@ -7,9 +7,11 @@ from pathlib import Path
 
 from fastapi import FastAPI, Query
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from loom.context import context_for
 from loom.db import connect
+from loom.memory import remember as _remember
 from loom.retrieve import search_memories
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,6 +105,20 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok", "service": "loom"}
+
+
+class RememberRequest(BaseModel):
+    text: str
+    about: list[str] = []
+    project: str | None = "loom"
+
+
+@app.post("/api/remember")
+async def remember_memory(payload: RememberRequest) -> dict:
+    if not payload.text.strip():
+        return {"error": "text is required"}
+    with _lock:
+        return _remember(_db, payload.text.strip(), payload.about, "ui", payload.project)
 
 
 app.mount("/", StaticFiles(directory=UI, html=True), name="ui")

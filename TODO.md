@@ -102,5 +102,8 @@ and all queries run on the event-loop thread that opened the connection.
 - [x] `/health` and `/api/health` endpoints
 - [x] Tests for `embed()`: dimensions, L2 normalisation, determinism, no missing memory embeddings
 - [x] Demo script draft (`docs/demo-script.md`)
+- [x] Migrated the frontend to React + Vite (`web/`), built into `ui/` so judges still run it without Node
+- [x] Remember form in the UI (`POST /api/remember`)
+- [x] `node_modules` excluded from ingestion
 - [ ] Richer demo data
 - [ ] Final README pass
