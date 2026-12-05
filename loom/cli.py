@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 
 from .context import context_for
 from .db import connect
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
+from .retrieve import hybrid_context, search_memories
 from .schema import ensure_schema
 
 
@@ -32,7 +34,13 @@ def _remember(args) -> None:
 
 def _context(args) -> None:
     db = connect(args.store)
-    rows = context_for(db, args.key, args.depth, args.limit)
+    if args.query:
+        rows = hybrid_context(db, args.key, args.query, args.depth, args.limit)
+    else:
+        rows = context_for(db, args.key, args.depth, args.limit)
+    if args.json:
+        print(json.dumps(rows, indent=2, default=str))
+        return
     if not rows:
         print(f"no context found for {args.key!r}")
         return
@@ -43,6 +51,30 @@ def _context(args) -> None:
             label = label[:87] + "..."
         via = " > ".join(row["via"]) if row.get("via") else ""
         print(f"  {row['distance']}  {row['kind']:<8} {label}  [{via}]")
+
+
+def _search(args) -> None:
+    db = connect(args.store)
+    ensure_schema(db)
+    rows = search_memories(db, args.query, args.limit)
+    if args.json:
+        print(json.dumps(rows, indent=2, default=str))
+        return
+    if not rows:
+        print(f"no memories similar to {args.query!r}")
+        return
+    print(f"memories similar to {args.query!r}:")
+    for row in rows:
+        label = str(row["text"]).replace("\n", " ")
+        if len(label) > 90:
+            label = label[:87] + "..."
+        print(f"  {row['score']:.4f}  {label}")
+
+
+def _mcp(args) -> None:
+    from .mcp_server import run
+
+    run()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -66,7 +98,18 @@ def build_parser() -> argparse.ArgumentParser:
     ctx.add_argument("key")
     ctx.add_argument("--depth", type=int, default=3)
     ctx.add_argument("--limit", type=int, default=40)
+    ctx.add_argument("--query", default=None, help="also rank memories by vector similarity")
+    ctx.add_argument("--json", action="store_true", help="print machine-readable JSON")
     ctx.set_defaults(func=_context)
+
+    search = sub.add_parser("search", help="search memories by meaning")
+    search.add_argument("query")
+    search.add_argument("--limit", type=int, default=10)
+    search.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    search.set_defaults(func=_search)
+
+    mcp_cmd = sub.add_parser("mcp", help="run the MCP server over stdio for coding agents")
+    mcp_cmd.set_defaults(func=_mcp)
 
     return parser
 

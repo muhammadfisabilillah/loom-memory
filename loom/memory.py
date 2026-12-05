@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 
 from .db import connect
+from .embed import DIM, embed
 from .schema import ensure_schema
 
 
@@ -50,8 +51,15 @@ def remember(
 
     db.execute(
         "MERGE (m:Memory {id: $id}) "
-        "SET m.text = $text, m.created_at = $created_at, m.source = $source",
-        {"id": memory_id, "text": text, "created_at": created_at, "source": source},
+        "SET m.text = $text, m.created_at = $created_at, m.source = $source, "
+        "m.embedding = vector($embedding, 128, FLOAT32)",
+        {
+            "id": memory_id,
+            "text": text,
+            "created_at": created_at,
+            "source": source,
+            "embedding": embed(text, DIM),
+        },
     )
 
     if project:
@@ -66,6 +74,21 @@ def remember(
         linked[_link_about(db, memory_id, ref)] += 1
 
     return {"id": memory_id, "created_at": created_at, **linked}
+
+
+def backfill_embeddings(db) -> int:
+    """Give every memory written before vector search existed an embedding."""
+    rows = list(
+        db.execute(
+            "MATCH (m:Memory) WHERE m.embedding IS NULL RETURN m.id AS id, m.text AS text"
+        )
+    )
+    for row in rows:
+        db.execute(
+            "MATCH (m:Memory {id: $id}) SET m.embedding = vector($embedding, 128, FLOAT32)",
+            {"id": row["id"], "embedding": embed(row["text"] or "", DIM)},
+        )
+    return len(rows)
 
 
 def main() -> None:

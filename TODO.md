@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 1 | Dec 5 | Core graph + context query (vertical slice) | [x] |
 | 2 | Dec 6 | Web UI (FastAPI + graph view) | [x] |
-| 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [ ] |
+| 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [x] |
 | 4 | Dec 8 | Polish: sample data, tests, error handling | [ ] |
 | 5 | Dec 9 | Final README, screenshots, demo script | [ ] |
 | 6 | Dec 10 | Record demo video, submit on Devpost | [ ] |
@@ -73,3 +73,22 @@ Objective: one command ingests a workspace, one command answers
 
 Note: Relate connections are thread-affine, so the API endpoints are `async`
 and all queries run on the event-loop thread that opened the connection.
+
+---
+
+## Day 3 - Hybrid retrieval + MCP
+
+- [x] `loom/embed.py`: dependency-free local embedder (hashed words + char trigrams, 128 dims, L2-normalised)
+- [x] `loom/schema.py`: `CREATE VECTOR INDEX memory_embedding` (cosine, 128 dims)
+- [x] `loom/memory.py`: store `m.embedding = vector(...)` on every memory + `backfill_embeddings`
+- [x] `loom/retrieve.py`: `search_memories(query)` and `hybrid_context(key, query)`
+- [x] CLI: `python -m loom search "..."` and `python -m loom context <file> --query "..."`
+- [x] JSON output for agents: `--json` on `context` and `search`
+- [x] `loom/mcp_server.py`: MCP tools `context`, `remember`, `search` (run with `python -m loom mcp`)
+- [x] `scripts/check.py`: vector + hybrid assertions
+
+### Definition of done (Day 3)
+
+- [x] A query finds the right memory with the vector index
+- [x] Hybrid context merges graph neighbours and vector hits
+- [x] A coding agent can call the same tools over MCP

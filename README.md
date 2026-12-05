@@ -69,6 +69,26 @@ uvicorn app.main:app --reload
 # open http://127.0.0.1:8000
 ```
 
+Search memories by meaning (vector index):
+
+```bash
+python -m loom search "where is the web server"
+```
+
+Context plus vector-ranked memories in one ranked list:
+
+```bash
+python -m loom context loom/db.py --query "where is the web server"
+```
+
+Serve the same tools to a coding agent over MCP (stdio):
+
+```bash
+python -m loom mcp
+```
+
+The MCP server exposes three tools: `context`, `remember`, and `search`.
+
 ## Where the data lives
 
 `data/loom.rl` — a single Relate store file, committed to this repository so judges can inspect it without running anything.
@@ -76,7 +96,7 @@ uvicorn app.main:app --reload
 ## Project layout
 
 ```
-loom/            Python package (ingestion, graph queries, CLI)
+loom/               Python package (ingestion, graph queries, CLI)
 app/                FastAPI app serving the graph UI
 ui/                 Static web UI
 scripts/            Smoke test and demo data loaders

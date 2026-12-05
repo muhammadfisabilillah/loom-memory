@@ -57,7 +57,8 @@ memories attached to a symbol defined in the seed file surface at distance 2 as 
 ## Relate usage
 
 - **Store:** `data/loom.rl` (single file) by default.
-- **Schema:** uniqueness constraints on node keys + a full-text index for notes and memories.
-- **Writes:** one transaction per ingestion run.
+- **Schema:** uniqueness constraints on node keys + a 128-dimension cosine vector index on `Memory.embedding`.
+- **Writes:** one transaction per ingestion run; memories store a `vector(...)` embedding.
 - **Reads:** parameterized Cypher only (no string interpolation).
-- **Stretch:** `vector()` embeddings on `Memory` plus a vector index for hybrid retrieval.
+- **Hybrid retrieval:** graph distance from `context_for` fused with vector-ranked memories from `SEARCH`.
+- **Agent interface:** `python -m loom mcp` serves `context`, `remember`, and `search` over MCP.

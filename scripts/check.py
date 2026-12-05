@@ -11,6 +11,8 @@ from loom.context import context_for
 from loom.db import connect
 from loom.ingest_notes import ingest_notes
 from loom.ingest_repo import ingest_repo
+from loom.memory import backfill_embeddings
+from loom.retrieve import hybrid_context, search_memories
 from loom.schema import ensure_schema
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +52,14 @@ def main() -> int:
         if expected not in kinds:
             failures.append(f"context for loom/db.py is missing a {expected}")
 
+    backfill_embeddings(db)
+    hits = search_memories(db, "where is the web server defined", 3)
+    if not hits:
+        failures.append("vector search returned no memories")
+    hybrid = hybrid_context(db, "loom/db.py", "where is the web server defined", limit=10)
+    if not any(row.get("via") == ["VECTOR"] for row in hybrid):
+        failures.append("hybrid context returned no vector-ranked memory")
+
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
@@ -57,6 +67,9 @@ def main() -> int:
 
     print(f"PASS: {first}")
     print(f"PASS: context for loom/db.py returned {len(context)} nodes ({', '.join(sorted(kinds))})")
+    if hits:
+        print(f"PASS: vector search top hit {hits[0]['score']:.4f} - {str(hits[0]['text'])[:60]}")
+    print(f"PASS: hybrid context returned {len(hybrid)} nodes")
     return 0
 
 
