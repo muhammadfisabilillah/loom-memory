@@ -1,0 +1,60 @@
+# TODO
+
+## 6-day roadmap
+
+| Day | Date | Goal | Done |
+| --- | --- | --- | --- |
+| 1 | Dec 5 | Core graph + context query (vertical slice) | [ ] |
+| 2 | Dec 6 | Web UI (FastAPI + graph view) | [ ] |
+| 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [ ] |
+| 4 | Dec 8 | Polish: sample data, tests, error handling | [ ] |
+| 5 | Dec 9 | Final README, screenshots, demo script | [ ] |
+| 6 | Dec 10 | Record demo video, submit on Devpost | [ ] |
+| buffer | Dec 11 | Fixes only | [ ] |
+
+Deadline: **Dec 11, 2026 18:00 PST** = **Dec 12, ~09:00 WIB**.
+
+---
+
+## Day 1 - Core graph + context query
+
+Objective: one command ingests a workspace, one command answers
+"what context matters for this file?", both backed by `data/konteks.rl`.
+
+### Block 1 - Repo ingestion
+
+- [ ] `konteks/util.py`: stable node ids (`sha1(label + key)`), path normalization, language detection
+- [ ] `konteks/ingest_repo.py`: walk the workspace, skipping `.git`, `.venv`, `data`, `__pycache__`
+- [ ] MERGE `Project` and `File` nodes (`path`, `language`, `size`)
+- [ ] Python: parse imports with `ast` and resolve them to `File` nodes -> `[:IMPORTS]`
+- [ ] Python: parse functions/classes -> `Symbol` nodes -> `[:DEFINES]`
+- [ ] Idempotency: running ingestion twice must not change node counts
+- [ ] Acceptance: run on this repo; `MATCH (f:File) RETURN count(f)` equals the file count; second run gives the same number
+
+### Block 2 - Notes and memories
+
+- [ ] `konteks/ingest_notes.py`: scan `**/*.md`, MERGE `Note` (`title`, `path`, `text`)
+- [ ] `[[wikilinks]]` -> `[:LINKS_TO]`
+- [ ] Mentions of known file paths -> `[:MENTIONS]`
+- [ ] `konteks/memory.py`: `remember(text, about=[...])` -> `Memory` node + `[:ABOUT]`
+- [ ] Acceptance: a note mentioning `konteks/db.py` creates a `MENTIONS` edge; a memory about `db.py` is queryable
+
+### Block 3 - Context query
+
+- [ ] `konteks/context.py`: `context_for(path, depth=3, limit=40)` returns ranked neighbours with distance and reason
+- [ ] CLI: `python -m konteks ingest`, `python -m konteks remember "..."`, `python -m konteks context <path>`
+- [ ] Parameterized Cypher only, bounded results with `LIMIT`
+- [ ] Acceptance: `context konteks/db.py` returns importing files, mentioning notes and memories, ordered by distance
+
+### Block 4 - Wrap up
+
+- [ ] `scripts/check.py`: assertions for counts, idempotency and query output
+- [ ] Update README usage section
+- [ ] Commit on `dev`, run the check, merge into `main`, push both branches
+
+### Definition of done (Day 1)
+
+- [ ] `python -m konteks ingest` builds the graph from one command
+- [ ] `python -m konteks context <file>` returns connected context
+- [ ] `data/konteks.rl` is committed and inspectable
+- [ ] `main` contains a working version
