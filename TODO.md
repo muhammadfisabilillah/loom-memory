@@ -5,7 +5,7 @@
 | Day | Date | Goal | Done |
 | --- | --- | --- | --- |
 | 1 | Dec 5 | Core graph + context query (vertical slice) | [x] |
-| 2 | Dec 6 | Web UI (FastAPI + graph view) | [ ] |
+| 2 | Dec 6 | Web UI (FastAPI + graph view) | [x] |
 | 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [ ] |
 | 4 | Dec 8 | Polish: sample data, tests, error handling | [ ] |
 | 5 | Dec 9 | Final README, screenshots, demo script | [ ] |
@@ -63,9 +63,12 @@ Objective: one command ingests a workspace, one command answers
 
 ## Day 2 - Web UI
 
-- [ ] `app/main.py`: FastAPI app with `GET /api/graph`, `GET /api/context?key=...`, `GET /api/node/{id}`
-- [ ] `ui/index.html`: graph canvas (force layout) + context side panel
-- [ ] Click a node -> highlight neighbours and show reasons (distance + relationship path)
-- [ ] Search box: jump to a file or symbol
-- [ ] Serve the UI from FastAPI at `/`
+- [x] `app/main.py`: FastAPI app with `GET /api/graph`, `GET /api/context?key=...`, `GET /api/search?q=...`, `GET /api/stats`
+- [x] `ui/index.html`: graph canvas (force layout) + context side panel
+- [x] Click a node -> highlight neighbours and show reasons (distance + relationship path)
+- [x] Search box: jump to a file or symbol
+- [x] Serve the UI from FastAPI at `/`
 - [ ] Screenshot for the README
+
+Note: Relate connections are thread-affine, so the API endpoints are `async`
+and all queries run on the event-loop thread that opened the connection.

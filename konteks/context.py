@@ -4,7 +4,7 @@ from __future__ import annotations
 
 CONTEXT_QUERY = """
 MATCH (seed)
-WHERE seed.path = $key OR seed.name = $key OR seed.title = $key
+WHERE seed.id = $key OR seed.path = $key OR seed.name = $key OR seed.title = $key
 WITH seed LIMIT 1
 MATCH p = (seed)-[*1..{depth}]-(ctx)
 WHERE ctx <> seed AND NOT ctx:Project
@@ -12,6 +12,7 @@ WHERE ctx <> seed AND NOT ctx:Project
 WITH ctx, p ORDER BY length(p)
 WITH ctx, collect(p)[0] AS shortest
 RETURN labels(ctx)[0] AS kind,
+       coalesce(ctx.id, ctx.path, ctx.title, ctx.name) AS key,
        coalesce(ctx.title, ctx.name, ctx.path, ctx.text) AS label,
        length(shortest) AS distance,
        [r IN relationships(shortest) | type(r)] AS via

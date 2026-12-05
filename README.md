@@ -60,7 +60,7 @@ Run the checks (idempotency + context retrieval):
 python scripts/check.py
 ```
 
-The web UI is in progress and lands next:
+Run the web UI:
 
 ```bash
 uvicorn app.main:app --reload
