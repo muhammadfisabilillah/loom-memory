@@ -62,6 +62,7 @@ export default function GraphCanvas({
   highlighted,
   hiddenKinds,
   cluster,
+  labelMode,
   fitToken,
   reheatToken,
   onSelect,
@@ -81,6 +82,7 @@ export default function GraphCanvas({
     highlighted: new Set(),
     hiddenKinds: new Set(),
     cluster: true,
+    labelMode: "auto",
   });
   const viewRef = useRef({ scale: 1, ox: 0, oy: 0 });
   const alphaRef = useRef(1);
@@ -143,6 +145,10 @@ export default function GraphCanvas({
   useEffect(() => {
     stateRef.current.cluster = cluster;
   }, [cluster]);
+
+  useEffect(() => {
+    stateRef.current.labelMode = labelMode;
+  }, [labelMode]);
 
   useEffect(() => {
     fitRef.current = true;
@@ -376,7 +382,12 @@ export default function GraphCanvas({
         context.shadowBlur = 0;
         context.globalAlpha = 1;
 
-        if (!dimmed && (selected || highlighted || hovered || node.degree >= 6)) {
+        if (
+          !dimmed &&
+          (state.labelMode === "all" ||
+            (state.labelMode === "auto" &&
+              (selected || highlighted || hovered || node.degree >= 6)))
+        ) {
           labels.push({
             node,
             x,
