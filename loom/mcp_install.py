@@ -113,8 +113,12 @@ def install(client: Client, argv: list[str], env: dict[str, str], dry_run: bool 
     return f"{client.name}: {action} {client.root_key}.{SERVER_NAME} in {client.path}"
 
 
-def install_all(project: Path | None = None, dry_run: bool = False) -> list[str]:
-    argv, env = server_launch(None)
+def install_all(
+    project: Path | None = None,
+    dry_run: bool = False,
+    store: Path | None = None,
+) -> list[str]:
+    argv, env = server_launch(store)
     clients = known_clients(project)
     if not clients:
         raise SystemExit(

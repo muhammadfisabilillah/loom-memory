@@ -9,3 +9,6 @@ opencode.json
 data/*.tmp
 data/*.lock
 .loom/
+build/
+*.bak
+

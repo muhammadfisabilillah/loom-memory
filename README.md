@@ -33,13 +33,27 @@ Prerequisites: Python 3.11+.
 
 ### Use it in your own project (global `loom` command)
 
+The fastest path is one command:
+
 ```bash
 pip install -e path/to/loom      # or: pip install loom-context once published
 cd path/to/your-project
+loom setup                       # init + ingest + register MCP, then prints the UI URL
+loom ui                          # opens http://127.0.0.1:8000
+```
+
+`loom setup` creates `.loom/loom.rl`, ingests code and notes, writes the
+`loom` entry into every supported agent client (pinning `LOOM_STORE` to this
+project's store), and prints the exact command to open the graph UI.
+
+Prefer to run each step yourself?
+
+```bash
 loom init                        # creates .loom/loom.rl in this folder
 loom ingest . --project my-app
 loom context src/main.py
 loom ui                          # opens the graph UI for this project
+loom install-mcp                 # register the MCP server with your agent
 ```
 
 `loom` picks the store in this order: `--store` flag, the `LOOM_STORE`
@@ -131,8 +145,9 @@ One command writes the server entry into every supported client it finds
 existing JSON and keeps a `.bak` of the previous file:
 
 ```bash
-loom install-mcp            # add or update the loom entry
-loom install-mcp --dry-run  # show which files would change
+loom install-mcp                # add or update the loom entry
+loom install-mcp --store PATH   # pin LOOM_STORE to a specific store
+loom install-mcp --dry-run      # show which files would change
 ```
 
 Restart the client afterwards; the `loom` tools then appear alongside the

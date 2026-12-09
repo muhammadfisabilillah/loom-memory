@@ -15,6 +15,8 @@ SKIP_DIRS = {
     "_webui",
     "data",
     "dist",
+    "dist-electron",
+    "out",
     "build",
     ".mypy_cache",
     ".pytest_cache",

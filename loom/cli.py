@@ -108,9 +108,42 @@ def _install_mcp(args) -> None:
     from .mcp_install import install_all
 
     project = Path(args.project).resolve() if args.project else Path.cwd()
-    for line in install_all(project=project, dry_run=args.dry_run):
+    store = connect_path(args.store) if args.store else None
+    for line in install_all(project=project, dry_run=args.dry_run, store=store):
         print(line)
     print("restart your agent client so it discovers the loom tools")
+
+
+def _setup(args) -> None:
+    from .mcp_install import install_all
+
+    project = Path(args.directory).resolve()
+    project.mkdir(parents=True, exist_ok=True)
+
+    store = init_store(project)
+    print(f"store {store}")
+
+    db = connect(store)
+    try:
+        ensure_schema(db)
+        repo = ingest_repo(db, project, args.project or project.name)
+        notes = ingest_notes(db, project, args.project or project.name)
+        print(
+            f"ingested {repo['files']} files, {repo['symbols']} symbols, "
+            f"{repo['imports']} imports, {notes['notes']} notes, "
+            f"{notes['mentions']} mentions"
+        )
+    finally:
+        db.close()
+
+    for line in install_all(project=project, dry_run=args.dry_run, store=store):
+        print(line)
+
+    print("")
+    print("done. next steps:")
+    print(f"  1. open the graph UI from the project folder:  loom ui")
+    print("     then visit http://127.0.0.1:8000")
+    print("  2. restart your agent client so it discovers the loom tools")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -163,8 +196,18 @@ def build_parser() -> argparse.ArgumentParser:
     install_mcp.add_argument(
         "--project", default=None, help="also write a project opencode.json (default: current dir)"
     )
+    install_mcp.add_argument("--store", default=None, help="pin LOOM_STORE to this store path")
     install_mcp.add_argument("--dry-run", action="store_true", help="report writes without saving")
     install_mcp.set_defaults(func=_install_mcp)
+
+    setup = sub.add_parser(
+        "setup",
+        help="init a store, ingest this folder, register MCP, and show the UI URL",
+    )
+    setup.add_argument("directory", nargs="?", default=".", help="project folder (default: current)")
+    setup.add_argument("--project", default=None, help="project name (default: folder name)")
+    setup.add_argument("--dry-run", action="store_true", help="report MCP writes without saving")
+    setup.set_defaults(func=_setup)
 
     return parser
 

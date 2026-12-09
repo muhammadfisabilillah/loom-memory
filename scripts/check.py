@@ -11,7 +11,7 @@ from loom.context import context_for
 from loom.db import connect
 from loom.embed import DIM, embed
 from loom.ingest_notes import ingest_notes
-from loom.ingest_repo import ingest_repo
+from loom.ingest_repo import _collect_js_imports, _collect_js_symbols, ingest_repo
 from loom.memory import backfill_embeddings
 from loom.retrieve import hybrid_context, search_memories
 from loom.schema import ensure_schema
@@ -66,6 +66,23 @@ def main() -> int:
     )[0]["n"]
     if missing:
         failures.append(f"{missing} memories are missing an embedding")
+
+    js_source = (
+        'import React from "react";\n'
+        'import { helper } from "./helper";\n'
+        "const load = () => import('./lazy');\n"
+        "export default function App() { return null; }\n"
+        "class Foo {}\n"
+        "const Bar = () => 1;\n"
+    )
+    js_specs = _collect_js_imports(js_source)
+    for expected in ("react", "./helper", "./lazy"):
+        if expected not in js_specs:
+            failures.append(f"JS import parser missed {expected!r} (got {js_specs})")
+    js_symbols = dict(_collect_js_symbols(js_source))
+    for name, kind in (("App", "function"), ("Foo", "class"), ("Bar", "function")):
+        if js_symbols.get(name) != kind:
+            failures.append(f"JS symbol parser missed {name!r} as {kind}")
 
     hits = search_memories(db, "where is the web server defined", 3)
     if not hits:
