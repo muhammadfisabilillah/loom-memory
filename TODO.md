@@ -7,8 +7,8 @@
 | 1 | Dec 5 | Core graph + context query (vertical slice) | [x] |
 | 2 | Dec 6 | Web UI (FastAPI + graph view) | [x] |
 | 3 | Dec 7 | Hybrid retrieval (vector search) + MCP tool | [x] |
-| 4 | Dec 8 | Polish: sample data, tests, error handling | [ ] |
-| 5 | Dec 9 | Final README, screenshots, demo script | [ ] |
+| 4 | Dec 8 | Polish: sample data, tests, error handling | [x] |
+| 5 | Dec 9 | Final README, screenshots, demo script | [x] |
 | 6 | Dec 10 | Record demo video, submit on Devpost | [ ] |
 | buffer | Dec 11 | Fixes only | [ ] |
 
@@ -105,5 +105,22 @@ and all queries run on the event-loop thread that opened the connection.
 - [x] Migrated the frontend to React + Vite (`web/`), built into `ui/` so judges still run it without Node
 - [x] Remember form in the UI (`POST /api/remember`)
 - [x] `node_modules` excluded from ingestion
-- [x] Richer demo data
-- [ ] Final README pass
+- [x] Richer demo data (`scripts/seed_demo.py`, 10 linked memories)
+
+---
+
+## Day 5 - Installable, agent-native, final pass
+
+Goal: a judge can install Loom once and use it in any project, from the
+terminal or from inside a coding agent.
+
+- [x] `pyproject.toml` exposes a global `loom` command (`[project.scripts]`)
+- [x] `loom/store.py`: store resolution is `--store`, `LOOM_STORE`, nearest `.loom/loom.rl`, then the demo store
+- [x] `loom init`: create `.loom/loom.rl` in any project
+- [x] `loom ui`: serve the graph UI for the active store and open a browser
+- [x] The built UI ships inside the package (`loom/_webui`), so `pip install` needs no Node
+- [x] `loom install-mcp`: register the server in opencode (global + project), Claude Desktop, Cursor
+- [x] `scripts/smoke_mcp.py`: spawn `loom mcp`, list tools, call `search`
+- [x] `scripts/prune.py` / `prune_skipped.py` / `dedupe_memories.py`: keep the store clean
+- [x] Fresh UI screenshot with a selected file (`docs/ui.png`)
+- [x] Final README pass (use in any project, MCP, how it works)

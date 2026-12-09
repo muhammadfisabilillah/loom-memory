@@ -2,7 +2,7 @@
 
 A local context graph that connects your code, notes, and agent memories, so an AI agent can retrieve the context that actually matters.
 
-A local context graph for coding agents: short for "loom", the tool that weaves separate threads into one fabric.
+The name is a nod to a loom: separate threads (code, notes, memories) woven into one fabric of context.
 
 ## Use case
 
@@ -60,6 +60,12 @@ Create the store and load this workspace:
 
 ```bash
 python -m loom ingest . --project loom
+```
+
+Optionally seed the demo memories the demo script uses (idempotent):
+
+```bash
+python scripts/seed_demo.py
 ```
 
 Ask what context is connected to a file:
@@ -132,6 +138,15 @@ loom install-mcp --dry-run  # show which files would change
 Restart the client afterwards; the `loom` tools then appear alongside the
 built-in ones, so the agent can call `context`, `remember`, and `search`
 without you leaving the editor.
+
+## How it works
+
+1. **Ingest** (`loom ingest`) walks the repo and merges `Project`, `File`, and `Symbol` nodes, resolving Python imports with the `ast` module into `IMPORTS` edges. It then reads every markdown note into `Note` nodes, turning wikilinks into `LINKS_TO` and code paths into `MENTIONS`.
+2. **Remember** (`loom remember`) writes a `Memory` node with a 128-dimension embedding and links it to the files, symbols, or topics it is about.
+3. **Query** (`loom context`) traverses outward from a seed node with a bounded depth and ranks every neighbour by its shortest relationship path, so each hit comes with a distance and a reason rather than a bare similarity score.
+4. **Fuse** (`--query`) merges the graph neighbours with vector-ranked memories into one ranked list.
+
+The same four steps are available as a CLI, an HTTP API, a web UI, and three MCP tools, all reading one `data/loom.rl` file.
 
 ## Where the data lives
 
