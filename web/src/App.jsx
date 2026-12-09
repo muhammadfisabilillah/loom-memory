@@ -22,14 +22,14 @@ const KIND_INFO = {
 };
 
 const PLAIN_REL_WORDS = {
-  IMPORTS: "kaitan antar file kode",
-  DEFINES: "definisi fungsi atau kelas",
-  MENTIONS: "catatan yang menyebutnya",
-  LINKS_TO: "tautan antar catatan",
-  ABOUT: "ingatan yang membahasnya",
-  CONTAINS: "hubungan dengan project",
-  FROM: "kepemilikan project",
-  VECTOR: "kemiripan makna",
+  IMPORTS: "shared code imports",
+  DEFINES: "a function or class definition",
+  MENTIONS: "a note that mentions it",
+  LINKS_TO: "a link between notes",
+  ABOUT: "a memory about it",
+  CONTAINS: "project membership",
+  FROM: "project ownership",
+  VECTOR: "similar meaning",
 };
 
 function truncate(text, length = 90) {
@@ -39,21 +39,21 @@ function truncate(text, length = 90) {
 
 function explain(row) {
   const distance =
-    row.distance <= 1 ? "langsung terhubung" : `terhubung lewat ${row.distance} hubungan`;
+    row.distance <= 1 ? "directly connected" : `connected in ${row.distance} hops`;
   const rels = [...new Set(row.via || [])]
-    .map((rel) => PLAIN_REL_WORDS[rel] || "hubungan lain")
-    .filter((rel) => rel !== "kemiripan makna");
-  if (row.via?.includes("VECTOR")) return "maknanya mirip dengan pencarian";
-  return rels.length ? `${distance} lewat ${rels.join(" dan ")}` : distance;
+    .map((rel) => PLAIN_REL_WORDS[rel] || "another link")
+    .filter((rel) => rel !== "similar meaning");
+  if (row.via?.includes("VECTOR")) return "similar meaning to the search";
+  return rels.length ? `${distance} via ${rels.join(" and ")}` : distance;
 }
 
 const KIND_PLURAL = {
-  File: { label: "file kode", reason: "file lain yang berkaitan dengan kode ini" },
-  Symbol: { label: "fungsi/kelas", reason: "bagian kode seperti fungsi atau kelas" },
-  Note: { label: "catatan", reason: "dokumen project yang menyebut bagian ini" },
-  Memory: { label: "ingatan", reason: "hal yang pernah disimpan tentang bagian terkait" },
-  Topic: { label: "topik", reason: "tema yang berkaitan" },
-  Project: { label: "project", reason: "project yang menaungi bagian ini" },
+  File: { label: "code files", reason: "other files related to this code" },
+  Symbol: { label: "functions/classes", reason: "code pieces such as functions or classes" },
+  Note: { label: "notes", reason: "project documents that mention this part" },
+  Memory: { label: "memories", reason: "things saved about related parts" },
+  Topic: { label: "topics", reason: "related themes" },
+  Project: { label: "projects", reason: "projects that contain this part" },
 };
 
 function summarizeContext(context) {
@@ -65,7 +65,7 @@ function summarizeContext(context) {
   return [...groups.entries()]
     .map(([kind, rows]) => ({
       kind,
-      ...(KIND_PLURAL[kind] || { label: kind.toLowerCase(), reason: "bagian yang terhubung" }),
+      ...(KIND_PLURAL[kind] || { label: kind.toLowerCase(), reason: "a connected part" }),
       count: rows.length,
     }))
     .sort((a, b) => b.count - a.count);
@@ -393,12 +393,13 @@ export default function App() {
             </div>
             {selected && (
               <div className="plain-summary">
-                <div className="plain-title">Dalam bahasa sederhana</div>
+                <div className="plain-title">In plain language</div>
                 {summary.length ? (
                   <>
                     <p>
-                      Loom menghubungkan bagian lewat <b>relasi</b>, bukan hanya kata yang
-                      sama. Dari <b>{selected.label}</b> ditemukan <b>{context.length} bagian</b>:
+                      Loom links parts through <b>relationships</b>, not just matching words.
+                      Starting from <b>{selected.label}</b> it found{" "}
+                      <b>{context.length} parts</b>:
                     </p>
                     <ul>
                       {summary.map((group) => (
@@ -416,12 +417,14 @@ export default function App() {
                         </li>
                       ))}
                     </ul>
-                    <p className="plain-hint">Klik hasil di bawah untuk melihat bagian itu.</p>
+                    <p className="plain-hint">
+                      Click a result below to jump to that part.
+                    </p>
                   </>
                 ) : (
                   <p>
-                    Belum ada bagian lain yang terhubung ke <b>{selected.label}</b>. Coba
-                    file lain, atau simpan memori dulu lewat &ldquo;Remember something&rdquo;.
+                    No other part is connected to <b>{selected.label}</b> yet. Try another
+                    file, or save a memory with &ldquo;Remember something&rdquo; first.
                   </p>
                 )}
               </div>
