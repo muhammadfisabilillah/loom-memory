@@ -70,5 +70,5 @@ Show `data/loom.rl` in the file tree and the repo.
 
 - [ ] Server running, graph loaded, no console errors
 - [ ] Terminal font large enough to read
-- [ ] Demo store has at least three memories
+- [ ] Demo store has the seeded memories (`python scripts/seed_demo.py`)
 - [ ] Record 1-2 takes, keep the best one under 2:00
