@@ -31,6 +31,24 @@ Relate is used as the embedded engine behind the whole product: schema (constrai
 
 Prerequisites: Python 3.11+.
 
+### Use it in your own project (global `loom` command)
+
+```bash
+pip install -e path/to/loom      # or: pip install loom-context once published
+cd path/to/your-project
+loom init                        # creates .loom/loom.rl in this folder
+loom ingest . --project my-app
+loom context src/main.py
+loom ui                          # opens the graph UI for this project
+```
+
+`loom` picks the store in this order: `--store` flag, the `LOOM_STORE`
+environment variable, the nearest `.loom/loom.rl` walking up from the current
+directory, then the bundled demo store. Add `.loom/` to your project's
+`.gitignore` if you do not want to commit the graph.
+
+### Run this workspace (hackathon demo)
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate        # Windows
@@ -65,6 +83,8 @@ python scripts/check.py
 Run the web UI (prebuilt into `ui/`, so no Node needed):
 
 ```bash
+loom ui                       # opens http://127.0.0.1:8000
+# or, from this repo without installing:
 uvicorn app.main:app --reload
 # open http://127.0.0.1:8000
 ```
@@ -106,12 +126,13 @@ The MCP server exposes three tools: `context`, `remember`, and `search`.
 
 ```
 loom/               Python package (ingestion, graph queries, CLI)
+  _webui/           Built UI shipped with the package (from scripts/sync_ui.py)
 app/                FastAPI app serving the graph API and UI
 web/                React + Vite frontend (source)
-ui/                 Built frontend, served by FastAPI
-scripts/            Smoke test, checks, PDF builder
+ui/                 Built frontend, served by FastAPI when run from this repo
+scripts/            Smoke test, checks, store prune, UI sync, PDF builder
 docs/               Architecture, blueprint, demo script
-data/               The persistent Relate store
+data/               The persistent Relate store (demo)
 ```
 
 ## License

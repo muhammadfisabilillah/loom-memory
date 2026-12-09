@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 from .context import context_for
-from .db import connect
+from .db import connect, connect_path
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
 from .retrieve import hybrid_context, search_memories
 from .schema import ensure_schema
+from .store import STORE_ENV, init_store
 
 
 def _ingest(args) -> None:
@@ -19,10 +21,35 @@ def _ingest(args) -> None:
     ensure_schema(db)
     repo = ingest_repo(db, args.root, args.project)
     notes = ingest_notes(db, args.root, args.project)
+    print(f"store {connect_path(args.store)}")
     print(
         f"ingested {repo['files']} files, {repo['symbols']} symbols, "
         f"{repo['imports']} imports, {notes['notes']} notes, {notes['mentions']} mentions"
     )
+
+
+def _init(args) -> None:
+    target = init_store(args.directory)
+    print(f"store {target}")
+    print("next: loom ingest . --project " + Path(args.directory).resolve().name)
+
+
+def _ui(args) -> None:
+    import os
+    import threading
+    import webbrowser
+
+    store = connect_path(args.store)
+    os.environ[STORE_ENV] = str(store)
+
+    import uvicorn
+
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"store {store}")
+    print(f"serving the UI at {url}")
+    if not args.no_open:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    uvicorn.run("app.main:app", host=args.host, port=args.port, log_level="info")
 
 
 def _remember(args) -> None:
@@ -81,6 +108,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="loom", description="Connected context for coding agents.")
     parser.add_argument("--store", default=None, help="Relate store path (default: data/loom.rl)")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    init = sub.add_parser("init", help="create a .loom/loom.rl store in a project folder")
+    init.add_argument("directory", nargs="?", default=".", help="project folder (default: current)")
+    init.set_defaults(func=_init)
+
+    ui = sub.add_parser("ui", help="serve the graph UI for the active store")
+    ui.add_argument("--host", default="127.0.0.1")
+    ui.add_argument("--port", type=int, default=8000)
+    ui.add_argument("--no-open", action="store_true", help="do not open a browser")
+    ui.set_defaults(func=_ui)
 
     ingest = sub.add_parser("ingest", help="ingest code and notes")
     ingest.add_argument("root", nargs="?", default=".")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from pathlib import Path
+import pathlib
 
 from fastapi import FastAPI, Query
 from fastapi.staticfiles import StaticFiles
@@ -13,13 +13,18 @@ from loom.context import context_for
 from loom.db import connect
 from loom.memory import remember as _remember
 from loom.retrieve import search_memories
+from loom.store import resolve_store
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
+if not (UI / "index.html").is_file():
+    # installed package: the build lives inside the loom package
+    UI = pathlib.Path(__file__).resolve().parent.parent / "loom" / "_webui"
 
 app = FastAPI(title="Loom", version="0.1.0")
 
 _db = connect()
+STORE = resolve_store()
 _lock = threading.Lock()
 
 
@@ -104,7 +109,7 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
 @app.get("/api/health")
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok", "service": "loom"}
+    return {"status": "ok", "service": "loom", "store": str(STORE)}
 
 
 class RememberRequest(BaseModel):

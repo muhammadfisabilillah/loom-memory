@@ -18,5 +18,22 @@ def resolve_store(store: str | Path | None = None) -> Path:
 
 
 def connect(store: str | Path | None = None):
-    """Open (or create) the Relate store."""
+    """Open (or create) the Relate store, honouring `--store`/`LOOM_STORE`.
+
+    An explicit `source` argument wins; otherwise `loom.store.resolve_store`
+    decides (env var, nearest `.loom/loom.rl`, then the demo store).
+    """
+    if store is None:
+        from .store import resolve_store as _resolve
+
+        return relate.connect(str(_resolve()))
     return relate.connect(str(resolve_store(store)))
+
+
+def connect_path(store: str | Path | None = None) -> Path:
+    """Return the store path `connect(store)` would open, without opening it."""
+    if store is None:
+        from .store import resolve_store as _resolve
+
+        return _resolve()
+    return resolve_store(store)

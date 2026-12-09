@@ -1,7 +1,10 @@
 .venv/
 __pycache__/
 *.py[cod]
+.egg-info/
+*.egg-info/
 .env
 .DS_Store
 data/*.tmp
 data/*.lock
+.loom/
