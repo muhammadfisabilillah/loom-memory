@@ -7,7 +7,12 @@ Precedence, highest first:
    active store to the FastAPI app).
 3. The nearest `.loom/loom.rl` found from the current directory upwards,
    which is what `loom init` creates in a user's project.
-4. The bundled demo store at `<repo>/data/loom.rl`.
+4. A `data/loom.rl` found from the current directory upwards, so running
+   from the Loom repo uses its demo store.
+5. `.loom/loom.rl` in the current directory, created on first write.
+
+The default is never derived from the package location: an installed copy
+lives inside site-packages, which is not the user's project.
 """
 
 from __future__ import annotations
@@ -15,21 +20,30 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .db import DEFAULT_STORE
-
 STORE_ENV = "LOOM_STORE"
 STORE_DIR = ".loom"
 STORE_FILE = "loom.rl"
+DEMO_DIR = "data"
+
+
+def _walk_up(start: str | Path | None, relative: Path) -> Path | None:
+    """Return the nearest `relative` path walking up from `start`, if any."""
+    current = Path(start or Path.cwd()).resolve()
+    for folder in (current, *current.parents):
+        candidate = folder / relative
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def project_store(start: str | Path | None = None) -> Path | None:
     """Return the nearest `.loom/loom.rl` walking up from `start`, if any."""
-    current = Path(start or Path.cwd()).resolve()
-    for folder in (current, *current.parents):
-        candidate = folder / STORE_DIR / STORE_FILE
-        if candidate.is_file():
-            return candidate
-    return None
+    return _walk_up(start, Path(STORE_DIR) / STORE_FILE)
+
+
+def demo_store(start: str | Path | None = None) -> Path | None:
+    """Return the nearest demo `data/loom.rl` walking up from `start`, if any."""
+    return _walk_up(start, Path(DEMO_DIR) / STORE_FILE)
 
 
 def resolve_store(store: str | Path | None = None, start: str | Path | None = None) -> Path:
@@ -39,7 +53,11 @@ def resolve_store(store: str | Path | None = None, start: str | Path | None = No
     elif os.environ.get(STORE_ENV):
         path = Path(os.environ[STORE_ENV])
     else:
-        path = project_store(start) or DEFAULT_STORE
+        path = (
+            project_store(start)
+            or demo_store(start)
+            or Path(start or Path.cwd()).resolve() / STORE_DIR / STORE_FILE
+        )
     path = path.expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
