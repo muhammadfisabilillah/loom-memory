@@ -118,6 +118,21 @@ python -m loom mcp
 
 The MCP server exposes three tools: `context`, `remember`, and `search`.
 
+### Register Loom in your agent client
+
+One command writes the server entry into every supported client it finds
+(opencode global and per-project, Claude Desktop, Cursor). It merges into the
+existing JSON and keeps a `.bak` of the previous file:
+
+```bash
+loom install-mcp            # add or update the loom entry
+loom install-mcp --dry-run  # show which files would change
+```
+
+Restart the client afterwards; the `loom` tools then appear alongside the
+built-in ones, so the agent can call `context`, `remember`, and `search`
+without you leaving the editor.
+
 ## Where the data lives
 
 `data/loom.rl` — a single Relate store file, committed to this repository so judges can inspect it without running anything.

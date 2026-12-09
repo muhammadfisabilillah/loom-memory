@@ -104,6 +104,15 @@ def _mcp(args) -> None:
     run()
 
 
+def _install_mcp(args) -> None:
+    from .mcp_install import install_all
+
+    project = Path(args.project).resolve() if args.project else Path.cwd()
+    for line in install_all(project=project, dry_run=args.dry_run):
+        print(line)
+    print("restart your agent client so it discovers the loom tools")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="loom", description="Connected context for coding agents.")
     parser.add_argument("--store", default=None, help="Relate store path (default: data/loom.rl)")
@@ -147,6 +156,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     mcp_cmd = sub.add_parser("mcp", help="run the MCP server over stdio for coding agents")
     mcp_cmd.set_defaults(func=_mcp)
+
+    install_mcp = sub.add_parser(
+        "install-mcp", help="register loom as an MCP server in coding-agent clients"
+    )
+    install_mcp.add_argument(
+        "--project", default=None, help="also write a project opencode.json (default: current dir)"
+    )
+    install_mcp.add_argument("--dry-run", action="store_true", help="report writes without saving")
+    install_mcp.set_defaults(func=_install_mcp)
 
     return parser
 
