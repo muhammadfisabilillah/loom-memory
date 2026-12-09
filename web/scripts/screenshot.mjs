@@ -21,8 +21,8 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1400, height: 900, deviceScaleFactor: 1 });
-await page.goto(url, { waitUntil: "networkidle0" });
-await page.waitForSelector(".legend-item");
+await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
+await page.waitForSelector(".legend-item", { timeout: 15000 });
 
 // Search for a file and open it, so the "Selected" panel has real context.
 await page.evaluate(() => {

@@ -123,4 +123,5 @@ terminal or from inside a coding agent.
 - [x] `scripts/smoke_mcp.py`: spawn `loom mcp`, list tools, call `search`
 - [x] `scripts/prune.py` / `prune_skipped.py` / `dedupe_memories.py`: keep the store clean
 - [x] Fresh UI screenshot with a selected file (`docs/ui.png`)
+- [x] Plain-language context summary in the UI for non-technical users
 - [x] Final README pass (use in any project, MCP, how it works)

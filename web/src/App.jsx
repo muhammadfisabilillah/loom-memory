@@ -21,15 +21,15 @@ const KIND_INFO = {
   Topic: { icon: "#", name: "Topic", blurb: "A shared topic or keyword" },
 };
 
-const REL_WORDS = {
-  IMPORTS: "imports",
-  DEFINES: "defines",
-  MENTIONS: "mentions",
-  LINKS_TO: "links to",
-  ABOUT: "is about",
-  CONTAINS: "contains",
-  FROM: "belongs to",
-  VECTOR: "similar meaning",
+const PLAIN_REL_WORDS = {
+  IMPORTS: "kaitan antar file kode",
+  DEFINES: "definisi fungsi atau kelas",
+  MENTIONS: "catatan yang menyebutnya",
+  LINKS_TO: "tautan antar catatan",
+  ABOUT: "ingatan yang membahasnya",
+  CONTAINS: "hubungan dengan project",
+  FROM: "kepemilikan project",
+  VECTOR: "kemiripan makna",
 };
 
 function truncate(text, length = 90) {
@@ -38,10 +38,37 @@ function truncate(text, length = 90) {
 }
 
 function explain(row) {
-  const steps = row.distance === 1 ? "1 step away" : `${row.distance} steps away`;
-  const rels = (row.via || []).map((rel) => REL_WORDS[rel] || rel.toLowerCase());
-  if (rels.includes("similar meaning")) return `Similar meaning \u00b7 ${steps}`;
-  return rels.length ? `Linked by ${rels.join(" \u2192 ")} \u00b7 ${steps}` : steps;
+  const distance =
+    row.distance <= 1 ? "langsung terhubung" : `terhubung lewat ${row.distance} hubungan`;
+  const rels = [...new Set(row.via || [])]
+    .map((rel) => PLAIN_REL_WORDS[rel] || "hubungan lain")
+    .filter((rel) => rel !== "kemiripan makna");
+  if (row.via?.includes("VECTOR")) return "maknanya mirip dengan pencarian";
+  return rels.length ? `${distance} lewat ${rels.join(" dan ")}` : distance;
+}
+
+const KIND_PLURAL = {
+  File: { label: "file kode", reason: "file lain yang berkaitan dengan kode ini" },
+  Symbol: { label: "fungsi/kelas", reason: "bagian kode seperti fungsi atau kelas" },
+  Note: { label: "catatan", reason: "dokumen project yang menyebut bagian ini" },
+  Memory: { label: "ingatan", reason: "hal yang pernah disimpan tentang bagian terkait" },
+  Topic: { label: "topik", reason: "tema yang berkaitan" },
+  Project: { label: "project", reason: "project yang menaungi bagian ini" },
+};
+
+function summarizeContext(context) {
+  const groups = new Map();
+  for (const row of context) {
+    if (!groups.has(row.kind)) groups.set(row.kind, []);
+    groups.get(row.kind).push(row);
+  }
+  return [...groups.entries()]
+    .map(([kind, rows]) => ({
+      kind,
+      ...(KIND_PLURAL[kind] || { label: kind.toLowerCase(), reason: "bagian yang terhubung" }),
+      count: rows.length,
+    }))
+    .sort((a, b) => b.count - a.count);
 }
 
 const LABEL_MODES = ["auto", "all", "none"];
@@ -198,6 +225,7 @@ export default function App() {
   }
 
   const selectedInfo = selected ? KIND_INFO[selected.kind] : null;
+  const summary = useMemo(() => summarizeContext(context), [context]);
 
   return (
     <div className="app">
@@ -363,6 +391,41 @@ export default function App() {
                 </>
               )}
             </div>
+            {selected && (
+              <div className="plain-summary">
+                <div className="plain-title">Dalam bahasa sederhana</div>
+                {summary.length ? (
+                  <>
+                    <p>
+                      Loom menghubungkan bagian lewat <b>relasi</b>, bukan hanya kata yang
+                      sama. Dari <b>{selected.label}</b> ditemukan <b>{context.length} bagian</b>:
+                    </p>
+                    <ul>
+                      {summary.map((group) => (
+                        <li key={group.kind}>
+                          <i
+                            className="dot"
+                            style={{ background: KIND_COLORS[group.kind] || "#888" }}
+                          />
+                          <span>
+                            <b>
+                              {group.count} {group.label}
+                            </b>{" "}
+                            &ndash; {group.reason}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="plain-hint">Klik hasil di bawah untuk melihat bagian itu.</p>
+                  </>
+                ) : (
+                  <p>
+                    Belum ada bagian lain yang terhubung ke <b>{selected.label}</b>. Coba
+                    file lain, atau simpan memori dulu lewat &ldquo;Remember something&rdquo;.
+                  </p>
+                )}
+              </div>
+            )}
             <ul className="context">
               {context.map((row, index) => (
                 <li
