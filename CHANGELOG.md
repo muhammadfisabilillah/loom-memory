@@ -6,6 +6,23 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added (Fase 5: agent-native capture and review)
+
+- `loom capture` extracts decision/constraint/fact candidates from a
+  transcript file (or stdin) or `--commits N` git history, storing them as
+  pending memories (`capture:transcript` / `capture:git`).
+- Review queue: `loom review` (+ `/api/review` and a UI panel) accepts or
+  rejects pending memories; retrieval hides pending/rejected/forgotten
+  memories unless explicitly requested (`include_pending`).
+- MCP resources (`loom://project/summary`, `loom://pending-review`,
+  `loom://memory/{id}`), prompt `loom_context` (session-start auto-inject),
+  tools `forget` (append-only) and `history`.
+- `loom forget` / `loom history` CLI.
+- VS Code extension scaffold (`vscode-extension/`): context panel for the
+  active file, capture/review commands (compiles; not yet on Marketplace).
+
 ### Added (Fase 4: graph depth & multi-language)
 
 - Tree-sitter parsing for Go, Rust, Java, and JS/TS (extra:

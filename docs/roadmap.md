@@ -111,13 +111,13 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** user tidak perlu menyuruh agent "ingat ini" — Loom menangkapnya dari sesi kerja.
 
-- [ ] Auto-capture: hook akhir sesi agent / ringkasan transkrip → ekstrak keputusan, kendala, alasan → `Memory` baru (dengan `source` jelas)
-- [ ] Auto-inject: MCP `resources`/`prompts` — agent menerima konteks file yang sedang disentuh di awal sesi tanpa query manual
-- [ ] Konfirmasi user (review queue di UI): memory hasil ekstraksi bisa diterima/ditolak sebelum dipercaya
-- [ ] MCP tools baru bila perlu: `impact`, `forget`, `history` (versi append-only, bukan hapus diam-diam)
-- [ ] Ekstensi VS Code (panel konteks per file terbuka) — setelah MCP stabil
+- [x] Auto-capture: transkrip sesi & pesan commit git → ekstrak keputusan/kendala/alasan berbasis pola → `Memory` `pending` dengan `source` jelas (`capture:transcript`/`capture:git`, `loom/capture.py`); hook sesi agent native menyusul per-client
+- [x] Auto-inject: MCP `resources` (`loom://project/summary`, `loom://pending-review`, `loom://memory/{id}`) + prompt `loom_context` yang mengembang ke pesan konteks trusted (memory confidence < 0.3 tidak pernah di-inject)
+- [x] Konfirmasi user (review queue): CLI `loom review`, API `/api/review`, panel UI dengan Accept/Reject — pending tidak terlihat retrieval sampai diterima
+- [x] MCP tools: `impact` (Fase 4), `forget`, `history` — append-only, node tetap ada di history
+- [x] Ekstensi VS Code: scaffold `vscode-extension/` (panel konteks file aktif + perintah capture/review) — ter-compile TypeScript, belum dipublish ke Marketplace
 
-**Definition of done:** kerjakan tugas 30 menit dengan agent → tutup sesi → buka sesi baru di agent lain → agent menyebut keputusan sesi lama yang relevan tanpa user memberi tahu lagi.
+**Definition of done:** kerjakan tugas 30 menit dengan agent → tutup sesi → buka sesi baru di agent lain → agent menyebut keputusan sesi lama yang relevan tanpa user memberi tahu lagi. ✅ Mekanisme terbukti via `tests/test_fase5.py` (capture → pending tak terlihat → accept → muncul di retrieval, lintas proses MCP terpisah) + smoke CLI capture/review.
 
 **Risiko:** ekstraksi otomatis bisa menyimpan memory salah → mitigasi wajib: provenance (`source`), confidence, dan review queue. Jangan auto-inject memory confidence rendah.
 

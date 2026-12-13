@@ -14,6 +14,7 @@ from loom.report import graph_report
 from loom.db import connect
 from loom.memory import remember as _remember
 from loom.retrieve import search_all, search_memories
+from loom.review import list_memories, set_review_status
 from loom.status import get_status
 from loom.store import resolve_store
 
@@ -23,7 +24,7 @@ if not (UI / "index.html").is_file():
     # installed package: the build lives inside the loom package
     UI = pathlib.Path(__file__).resolve().parent.parent / "loom" / "_webui"
 
-app = FastAPI(title="Loom", version="0.2.0")
+app = FastAPI(title="Loom", version="0.3.0")
 
 _db = connect()
 STORE = resolve_store()
@@ -108,6 +109,27 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
         return search_memories(_db, q, limit)
 
 
+@app.get("/api/review")
+async def review() -> list[dict]:
+    with _lock:
+        return list_memories(_db, "pending")
+
+
+class ReviewRequest(BaseModel):
+    action: str  # "accept" | "reject"
+
+
+@app.post("/api/review/{memory_id}")
+async def review_memory(memory_id: str, payload: ReviewRequest) -> dict:
+    if payload.action not in ("accept", "reject"):
+        return {"error": "action must be accept or reject"}
+    with _lock:
+        try:
+            return set_review_status(_db, memory_id, "approved" if payload.action == "accept" else "rejected")
+        except LookupError:
+            return {"error": f"no memory {memory_id!r}"}
+
+
 @app.get("/api/report")
 async def report() -> dict:
     with _lock:
@@ -115,11 +137,11 @@ async def report() -> dict:
 
 
 @app.get("/api/semantic")
-async def semantic(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
+async def semantic(q: str, limit: int = Query(10, ge=1, le=50), include_pending: bool = False) -> list[dict]:
     if not q.strip():
         return []
     with _lock:
-        return search_all(_db, q, limit)
+        return search_all(_db, q, limit, include_pending=include_pending)
 
 
 @app.get("/api/status")

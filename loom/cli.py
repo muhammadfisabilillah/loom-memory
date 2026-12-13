@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from . import __version__
 from .context import context_for
 from .db import connect, connect_path
 from .doctor import has_failures, run_checks
+from .capture import capture_commits, capture_text
 from .hooks import install_hooks
 from .impact import impact_for
 from .report import graph_report
@@ -19,6 +21,7 @@ from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
 from .reembed import reembed
+from .review import forget_memory, list_memories, memory_history, set_review_status
 from .retrieve import hybrid_context, search_all, search_memories
 from .schema import ensure_schema
 from .store import STORE_ENV, init_store
@@ -138,6 +141,88 @@ def _search(args) -> None:
         if len(label) > 90:
             label = label[:87] + "..."
         print(f"  {row['score']:.4f}  {label}")
+
+
+def _capture(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        project = args.project or Path(args.root).resolve().name
+        if args.commits:
+            result = capture_commits(db, args.root, count=args.commits, project=project)
+        else:
+            text = Path(args.transcript).read_text(encoding="utf-8-sig") if args.transcript != "-" else sys.stdin.read()
+            result = capture_text(db, text, source="transcript", project=project)
+    finally:
+        db.close()
+    print(
+        f"extracted {result['extracted']}, stored {len(result['stored'])} pending, "
+        f"{result['duplicates']} duplicates skipped — review with: loom review"
+    )
+
+
+def _review(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        if args.accept or args.reject:
+            action = "approved" if args.accept else "rejected"
+            targets = args.accept or args.reject
+            if targets == ["all"]:
+                ids = [r["id"] for r in list_memories(db, "pending", limit=200)]
+            else:
+                ids = targets
+            done = 0
+            for memory_id in ids:
+                try:
+                    set_review_status(db, memory_id, action)
+                    done += 1
+                except LookupError:
+                    print(f"no memory {memory_id!r}")
+            print(f"{action}: {done} memor{'y' if done == 1 else 'ies'}")
+            return
+        rows = list_memories(db, "pending")
+        if args.json:
+            print(json.dumps(rows, indent=2, default=str))
+            return
+        if not rows:
+            print("no pending memories")
+            return
+        print(f"pending memories ({len(rows)}):")
+        for row in rows:
+            about = ", ".join(row["about"]) or "-"
+            print(f"  {row['id']}  [{row['kind'] or '?'}] {row['text'][:100]}  (about: {about})")
+    finally:
+        db.close()
+
+
+def _forget(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        result = forget_memory(db, args.memory_id, args.reason)
+        print(f"forgotten {result['id']} (kept in history, excluded from retrieval)")
+    except LookupError:
+        print(f"no memory {args.memory_id!r}")
+        raise SystemExit(1)
+    finally:
+        db.close()
+
+
+def _history(args) -> None:
+    db = connect(args.store)
+    try:
+        rows = memory_history(db, args.key or None, args.limit)
+    finally:
+        db.close()
+    if args.json:
+        print(json.dumps(rows, indent=2, default=str))
+        return
+    if not rows:
+        print("no memories found")
+        return
+    for row in rows:
+        print(f"{row['created_at']}  [{row['review_status']}] {row['text'][:110]}")
 
 
 def _report(args) -> None:
@@ -333,6 +418,30 @@ def build_parser() -> argparse.ArgumentParser:
     report_cmd = sub.add_parser("report", help="circular imports and orphan files")
     report_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
     report_cmd.set_defaults(func=_report)
+
+    capture = sub.add_parser("capture", help="extract pending memories from a transcript or git history")
+    capture.add_argument("transcript", nargs="?", default=None, help="transcript file ('-' = stdin)")
+    capture.add_argument("--commits", type=int, default=0, help="also capture from the last N commits")
+    capture.add_argument("--root", default=".")
+    capture.add_argument("--project", default=None)
+    capture.set_defaults(func=_capture)
+
+    review = sub.add_parser("review", help="list/accept/reject pending auto-captured memories")
+    review.add_argument("--accept", nargs="+", default=None, metavar="ID", help="accept ids (or 'all')")
+    review.add_argument("--reject", nargs="+", default=None, metavar="ID", help="reject ids (or 'all')")
+    review.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    review.set_defaults(func=_review)
+
+    forget_cmd = sub.add_parser("forget", help="forget a memory (append-only, kept in history)")
+    forget_cmd.add_argument("memory_id")
+    forget_cmd.add_argument("--reason", default="")
+    forget_cmd.set_defaults(func=_forget)
+
+    history_cmd = sub.add_parser("history", help="memory history for a target (all statuses)")
+    history_cmd.add_argument("key", nargs="?", default="")
+    history_cmd.add_argument("--limit", type=int, default=20)
+    history_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    history_cmd.set_defaults(func=_history)
 
     watch = sub.add_parser("watch", help="watch files and re-ingest on change")
     watch.add_argument("root", nargs="?", default=".")

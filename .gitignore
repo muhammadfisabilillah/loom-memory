@@ -11,4 +11,6 @@ data/*.lock
 .loom/
 build/
 *.bak
+node_modules/
+vscode-extension/out/
 

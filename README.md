@@ -78,6 +78,11 @@ loom context src/db.py --impact  # which files transitively depend on this one?
 loom report                      # circular imports + orphan files
 loom status                      # last ingest + files changed since
 loom install-hooks               # optional: re-ingest after every git commit/checkout
+loom capture session-transcript.txt   # extract pending memories from an agent transcript
+loom capture --commits 20             # ...or from recent commit messages
+loom review --accept all              # trust pending captures (hidden from agents until then)
+loom forget <memory-id>           # append-only forget (history kept, retrieval stops seeing it)
+loom history loom/db.py           # all memories about a file, any status
 ```
 
 `loom` picks the store in this order: `--store` flag, the `LOOM_STORE`
@@ -160,7 +165,11 @@ Serve the same tools to a coding agent over MCP (stdio):
 python -m loom mcp
 ```
 
-The MCP server exposes three tools: `context`, `remember`, and `search`.
+The MCP server exposes tools (`context`, `remember`, `search`, plus
+`forget`/`history`), resources (`loom://project/summary`,
+`loom://pending-review`, `loom://memory/{id}`), and a `loom_context`
+prompt that expands a file's trusted context so a fresh agent session
+starts warm.
 `search` can also span symbols and notes (`documents=true`, or
 `loom search "..." --all` on the CLI); `remember` accepts a `confidence`
 (0..1) and deduplicates exact/near-identical memories unless forced.

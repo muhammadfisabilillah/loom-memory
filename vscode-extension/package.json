@@ -1,0 +1,45 @@
+{
+  "name": "loom-context",
+  "displayName": "Loom Context",
+  "description": "Show Loom graph context and memories for the active file inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "muhammadfisabilillah",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "loom.showContext", "title": "Loom: Show Context for Active File" },
+      { "command": "loom.captureCommits", "title": "Loom: Capture Memories from Recent Commits" },
+      { "command": "loom.reviewPending", "title": "Loom: Review Pending Captured Memories" }
+    ],
+    "menus": {
+      "explorer/context": [
+        { "command": "loom.showContext", "group": "navigation", "when": "resourceScheme == file" }
+      ],
+      "editor/title": [
+        { "command": "loom.showContext", "group": "navigation", "when": "resourceScheme == file" }
+      ]
+    },
+    "configuration": {
+      "title": "Loom",
+      "properties": {
+        "loom.path": {
+          "type": "string",
+          "default": "loom",
+          "description": "Path or command name of the loom executable (pip package: loom-context-graph)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}

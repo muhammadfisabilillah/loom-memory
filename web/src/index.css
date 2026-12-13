@@ -117,6 +117,19 @@ textarea {
   color: var(--text);
 }
 
+.review-actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.review-actions button {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
 .freshness.stale {
   color: #f0b429;
   border-color: rgba(240, 180, 41, 0.45);

@@ -5,9 +5,11 @@ import {
   getContext,
   getGraph,
   getReport,
+  getReview,
   getStats,
   getStatus,
   remember,
+  reviewMemory,
   searchMemories,
   searchNodes,
 } from "./api";
@@ -80,6 +82,7 @@ export default function App() {
   const [stats, setStats] = useState([]);
   const [freshness, setFreshness] = useState(null);
   const [report, setReport] = useState(null);
+  const [reviewItems, setReviewItems] = useState([]);
   const [selected, setSelected] = useState(null);
   const [context, setContext] = useState([]);
   const [hiddenKinds, setHiddenKinds] = useState(new Set());
@@ -122,16 +125,18 @@ export default function App() {
 
   async function loadAll() {
     try {
-      const [graphData, statsData, statusData, reportData] = await Promise.all([
+      const [graphData, statsData, statusData, reportData, reviewData] = await Promise.all([
         getGraph(),
         getStats(),
         getStatus().catch(() => null),
         getReport().catch(() => null),
+        getReview().catch(() => []),
       ]);
       setGraph(graphData);
       setStats(statsData);
       setFreshness(statusData);
       setReport(reportData);
+      setReviewItems(reviewData || []);
       setStatus("");
     } catch (error) {
       setStatus(`Could not load the graph: ${error.message}`);
@@ -289,6 +294,24 @@ export default function App() {
                 ))}
                 {report.orphans.slice(0, 10).map((path) => (
                   <p key={path} className="report-cycle">{path}</p>
+                ))}
+              </div>
+            </details>
+          )}
+          {reviewItems.length > 0 && (
+            <details className="help report">
+              <summary title="Pending auto-captured memories awaiting review">{reviewItems.length}</summary>
+              <div className="help-body">
+                <h4>Review queue ({reviewItems.length} pending)</h4>
+                <p>Auto-captured memories are hidden from agents until accepted.</p>
+                {reviewItems.slice(0, 10).map((item) => (
+                  <p key={item.id} className="report-cycle">
+                    {item.text}
+                    <span className="review-actions">
+                      <button type="button" onClick={async () => { await reviewMemory(item.id, "accept"); loadAll(); }}>Accept</button>
+                      <button type="button" onClick={async () => { await reviewMemory(item.id, "reject"); loadAll(); }}>Reject</button>
+                    </span>
+                  </p>
                 ))}
               </div>
             </details>

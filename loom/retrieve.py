@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 
 from .context import context_for
 from .embed import embed_text
+from .review import effective_status, visible_statuses
 
 _INDEXES = (("Symbol", "symbol_embedding"), ("Note", "note_embedding"))
 
@@ -48,13 +49,15 @@ def _memory_meta(db) -> dict[str, dict]:
     try:
         rows = db.execute(
             "MATCH (m:Memory) RETURN m.id AS id, m.created_at AS created_at, "
-            "m.confidence AS confidence, m.contradicts_with AS contradicts_with"
+            "m.confidence AS confidence, m.contradicts_with AS contradicts_with, "
+            "m.review_status AS review_status"
         )
         return {
             row["id"]: {
                 "created_at": row["created_at"],
                 "confidence": _confidence(row["confidence"]),
                 "contradicts_with": row["contradicts_with"],
+                "review_status": effective_status(row),
             }
             for row in rows
         }
@@ -62,20 +65,31 @@ def _memory_meta(db) -> dict[str, dict]:
         return {}
 
 
-def search_memories(db, query: str, limit: int = 10) -> list[dict]:
+def search_memories(db, query: str, limit: int = 10, include_pending: bool = False) -> list[dict]:
+    """Vector search over trusted memories (pending only if requested)."""
     limit = max(1, min(int(limit), 50))
+    visible = visible_statuses(include_pending)
     rows = list(db.execute(
         "MATCH (m:Memory) "
         "SEARCH m IN (VECTOR INDEX memory_embedding FOR $q LIMIT $k) SCORE AS score "
         "RETURN m.id AS id, m.text AS text, m.created_at AS created_at, "
-        "m.confidence AS confidence, m.contradicts_with AS contradicts_with, score AS score "
+        "m.confidence AS confidence, m.contradicts_with AS contradicts_with, "
+        "m.review_status AS review_status, score AS score "
         "ORDER BY score DESC",
-        {"q": embed_text(query), "k": limit},
+        {"q": embed_text(query), "k": min(200, limit * 4)},
     ))
+    out = []
     for row in rows:
+        row = dict(row)
+        row["review_status"] = effective_status(row)
+        if row["review_status"] not in visible:
+            continue
         row["confidence"] = _confidence(row.get("confidence"))
         row["recency"] = round(_recency(row.get("created_at")), 4)
-    return rows
+        out.append(row)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def search_documents(db, query: str, limit: int = 10) -> list[dict]:
@@ -102,14 +116,14 @@ def search_documents(db, query: str, limit: int = 10) -> list[dict]:
     return hits[:limit]
 
 
-def search_all(db, query: str, limit: int = 10) -> list[dict]:
+def search_all(db, query: str, limit: int = 10, include_pending: bool = False) -> list[dict]:
     """Semantic search across memories, symbols, and notes in one ranking."""
     memories = [
         {"kind": "Memory", "key": r["id"], "label": r["text"], "text": r["text"],
-         "score": r["score"], "created_at": r.get("created_at"),
+         "score": r["score"], "created_at": r.get("created_at"), "review_status": r["review_status"],
          "confidence": r["confidence"], "recency": r["recency"],
          "contradicts_with": r.get("contradicts_with")}
-        for r in search_memories(db, query, limit)
+        for r in search_memories(db, query, limit, include_pending=include_pending)
     ]
     documents = [
         {**r, "confidence": 1.0, "recency": 1.0}
@@ -128,6 +142,7 @@ def hybrid_context(
     limit: int = 40,
     memory_limit: int = 10,
     document_limit: int = 10,
+    include_pending: bool = False,
 ) -> list[dict]:
     """Graph neighbours + vector hits, deduped and reranked by `score`."""
     graph_rows = context_for(db, key, depth, limit)
@@ -139,11 +154,15 @@ def hybrid_context(
         recency = _recency(info.get("created_at"))
         return (0.7 + 0.3 * confidence) * (0.85 + 0.15 * recency)
 
+    visible = visible_statuses(include_pending)
     for rank, row in enumerate(graph_rows, start=1):
         row = dict(row)
         weight = 1.0
         if row["kind"] == "Memory":
             info = meta.get(row["key"], {})
+            if info.get("review_status", "approved") not in visible:
+                continue
+            row["review_status"] = info.get("review_status", "approved")
             row["confidence"] = info.get("confidence", 1.0)
             row["recency"] = round(_recency(info.get("created_at")), 4)
             if info.get("contradicts_with"):
@@ -153,7 +172,8 @@ def hybrid_context(
         merged[(row["kind"], row["key"])] = row
 
     if query:
-        for rank, hit in enumerate(search_memories(db, query, memory_limit), start=1):
+        for rank, hit in enumerate(
+                search_memories(db, query, memory_limit, include_pending=include_pending), start=1):
             node_key = hit["id"]
             weight = _memory_weight(hit)
             component = 61 * weight / (60 + rank)
@@ -163,6 +183,7 @@ def hybrid_context(
                     "kind": "Memory", "key": node_key, "label": hit["text"],
                     "distance": 0, "via": ["VECTOR"], "score": round(component, 4),
                     "vector_score": hit["score"], "confidence": hit["confidence"],
+                    "review_status": hit.get("review_status", "approved"),
                     "recency": hit["recency"],
                     **({"contradicts_with": hit["contradicts_with"]} if hit.get("contradicts_with") else {}),
                 }
