@@ -127,32 +127,153 @@ def _resolve_js_spec(spec: str, rel_path: str, modules: dict[str, str]) -> str |
     return None
 
 
-def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> dict:
-    """Build File, Symbol, IMPORTS and DEFINES data for a repository."""
+def _prune_stale_symbols(db, rel: str, keep_names: set[str]) -> int:
+    """Delete Symbol nodes of `rel` whose names are gone from the new parse."""
+    rows = list(db.execute(
+        "MATCH (f:File {path: $file})-[:DEFINES]->(s:Symbol) RETURN s.name AS name, s.id AS id",
+        {"file": rel},
+    ))
+    removed = 0
+    for row in rows:
+        if row["name"] not in keep_names:
+            db.execute("MATCH (s:Symbol {id: $id}) DETACH DELETE s", {"id": row["id"]})
+            removed += 1
+    return removed
+
+
+def _sync_import_edges(db, rel: str, targets: set[str]) -> None:
+    """Make outgoing IMPORTS of `rel` exactly `targets` (drops stale edges)."""
+    rows = list(db.execute(
+        "MATCH (a:File {path: $src})-[:IMPORTS]->(b:File) RETURN b.path AS path",
+        {"src": rel},
+    ))
+    for row in rows:
+        if row["path"] not in targets:
+            db.execute(
+                "MATCH (a:File {path: $src})-[r:IMPORTS]->(b:File {path: $dst}) DELETE r",
+                {"src": rel, "dst": row["path"]},
+            )
+    for target in targets:
+        db.execute(
+            "MATCH (a:File {path: $src}), (b:File {path: $dst}) "
+            "MERGE (a)-[:IMPORTS]->(b)",
+            {"src": rel, "dst": target},
+        )
+
+
+def _symbol_names(db, rel: str) -> set[str]:
+    return {
+        row["name"]
+        for row in db.execute(
+            "MATCH (f:File {path: $file})-[:DEFINES]->(s:Symbol) RETURN s.name AS name",
+            {"file": rel},
+        )
+    }
+
+
+def _migrate_renames(db, existing: dict, deleted: set[str], new: set[str],
+                     files: dict[str, Path]) -> dict[str, str]:
+    """Move ABOUT/MENTIONS edges when a file was renamed.
+
+    A deleted/new pair matches when sizes are equal and either the basename
+    is unchanged (move) or their symbol names overlap (rename). Pairing must
+    be the unique best candidate on both sides; anything ambiguous falls
+    through to plain pruning.
+    """
+    candidates: list[tuple[int, str, str]] = []  # (score, old, new)
+    for old in deleted:
+        old_symbols = _symbol_names(db, old)
+        for new_rel in new:
+            if existing.get(old, 0) != files[new_rel].stat().st_size:
+                continue
+            overlap = len(old_symbols & _symbol_names(db, new_rel))
+            same_basename = Path(old).name == Path(new_rel).name
+            if overlap or same_basename:
+                candidates.append((overlap + (1 if same_basename else 0), old, new_rel))
+
+    renames: dict[str, str] = {}
+    used_new: set[str] = set()
+    for _score, old, new_rel in sorted(candidates, reverse=True):
+        if old in renames or new_rel in used_new:
+            continue
+        # Require a unique best score for this old file.
+        rivals = [c for c in candidates if c[1] == old and c[2] != new_rel]
+        if rivals and max(r[0] for r in rivals) >= _score:
+            continue
+        renames[old] = new_rel
+        used_new.add(new_rel)
+
+    for old, new_rel in renames.items():
+        db.execute(
+            "MATCH (m:Memory)-[:ABOUT]->(o:File {path: $old}), (n:File {path: $new}) "
+            "MERGE (m)-[:ABOUT]->(n)", {"old": old, "new": new_rel})
+        db.execute(
+            "MATCH (t:Note)-[:MENTIONS]->(o:File {path: $old}), (n:File {path: $new}) "
+            "MERGE (t)-[:MENTIONS]->(n)", {"old": old, "new": new_rel})
+        db.execute(
+            "MATCH (m:Memory)-[:ABOUT]->(so:Symbol {path: $old}), (sn:Symbol {path: $new}) "
+            "WHERE so.name = sn.name MERGE (m)-[:ABOUT]->(sn)",
+            {"old": old, "new": new_rel})
+    return renames
+
+
+def _prune_deleted(db, deleted: set[str]) -> int:
+    """Detach-delete File nodes (and their Symbols) that no longer exist."""
+    removed = 0
+    for rel in deleted:
+        db.execute(
+            "MATCH (f:File {path: $path})-[:DEFINES]->(s:Symbol) DETACH DELETE s",
+            {"path": rel})
+        db.execute("MATCH (f:File {path: $path}) DETACH DELETE f", {"path": rel})
+        removed += 1
+    return removed
+
+
+def ingest_repo(db, root: str | Path = ".", project_name: str | None = None,
+                only: set[str] | None = None, prune: bool = True) -> dict:
+    """Build File, Symbol, IMPORTS and DEFINES data for a repository.
+
+    `only` restricts symbol/import (re)processing to those relative paths
+    (incremental mode used by `loom watch`); file nodes are still upserted
+    for new/changed paths. With `prune`, files that vanished from disk are
+    removed from the graph (rename migration runs first).
+    """
     root = Path(root).resolve()
     project_name = project_name or root.name
-    stats = {"files": 0, "symbols": 0, "imports": 0}
+    stats = {"files": 0, "symbols": 0, "imports": 0, "pruned": 0, "renamed": 0}
 
     db.execute("MERGE (p:Project {name: $name})", {"name": project_name})
+
+    existing = {
+        row["path"]: row["size"] or 0
+        for row in db.execute("MATCH (f:File) RETURN f.path AS path, f.size AS size")
+    }
 
     files: dict[str, Path] = {}
     for path in iter_source_files(root):
         rel = relative_path(path, root)
         files[rel] = path
+        if only is not None and rel not in only and rel in existing:
+            continue
+        st = path.stat()
         db.execute(
             "MATCH (p:Project {name: $project}) "
             "MERGE (f:File {id: $id}) "
-            "SET f.path = $path, f.language = $language, f.size = $size "
+            "SET f.path = $path, f.language = $language, f.size = $size, f.mtime = $mtime "
             "MERGE (p)-[:CONTAINS]->(f)",
             {
                 "project": project_name,
                 "id": node_id("File", rel),
                 "path": rel,
                 "language": detect_language(path),
-                "size": path.stat().st_size,
+                "size": st.st_size,
+                "mtime": st.st_mtime_ns,
             },
         )
         stats["files"] += 1
+
+    new_paths = set(files) - set(existing)
+    deleted_paths = set(existing) - set(files)
 
     modules = {_module_name(rel): rel for rel in files}
     js_modules = {
@@ -162,6 +283,8 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
     }
 
     for rel, path in files.items():
+        if only is not None and rel not in only and rel not in new_paths:
+            continue
         suffix = path.suffix.lower()
 
         if suffix == ".py":
@@ -170,7 +293,9 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
             except SyntaxError:
                 continue
 
-            for symbol, kind, line in _collect_symbols(tree):
+            parsed_symbols = _collect_symbols(tree)
+            _prune_stale_symbols(db, rel, {name for name, _, _ in parsed_symbols})
+            for symbol, kind, line in parsed_symbols:
                 db.execute(
                     "MATCH (f:File {path: $file}) "
                     "MERGE (s:Symbol {id: $id}) "
@@ -193,17 +318,15 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
                 if target is None or target == rel or target in seen:
                     continue
                 seen.add(target)
-                db.execute(
-                    "MATCH (a:File {path: $src}), (b:File {path: $dst}) "
-                    "MERGE (a)-[:IMPORTS]->(b)",
-                    {"src": rel, "dst": target},
-                )
-                stats["imports"] += 1
+            _sync_import_edges(db, rel, seen)
+            stats["imports"] += len(seen)
 
         elif suffix in JS_SUFFIXES:
             text = path.read_text(encoding="utf-8-sig", errors="replace")
 
-            for name, kind in _collect_js_symbols(text):
+            parsed_js = _collect_js_symbols(text)
+            _prune_stale_symbols(db, rel, {name for name, _ in parsed_js})
+            for name, kind in parsed_js:
                 db.execute(
                     "MATCH (f:File {path: $file}) "
                     "MERGE (s:Symbol {id: $id}) "
@@ -224,13 +347,17 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
                 if target is None or target == rel or target in seen:
                     continue
                 seen.add(target)
-                db.execute(
-                    "MATCH (a:File {path: $src}), (b:File {path: $dst}) "
-                    "MERGE (a)-[:IMPORTS]->(b)",
-                    {"src": rel, "dst": target},
-                )
-                stats["imports"] += 1
+            _sync_import_edges(db, rel, seen)
+            stats["imports"] += len(seen)
 
+    if prune:
+        renames = _migrate_renames(db, existing, deleted_paths, new_paths, files)
+        stats["renamed"] = len(renames)
+        stats["pruned"] = _prune_deleted(db, deleted_paths)
+
+    from .status import touch_last_ingest
+
+    touch_last_ingest(db, project_name)
     return stats
 
 

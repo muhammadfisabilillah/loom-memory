@@ -70,6 +70,9 @@ loom ingest . --project my-app
 loom context src/main.py
 loom ui                          # opens the graph UI for this project
 loom install-mcp                 # register the MCP server with your agent
+loom watch                       # keep the graph fresh as you edit (Ctrl-C to stop)
+loom status                      # last ingest + files changed since
+loom install-hooks               # optional: re-ingest after every git commit/checkout
 ```
 
 `loom` picks the store in this order: `--store` flag, the `LOOM_STORE`

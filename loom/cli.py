@@ -10,6 +10,9 @@ from . import __version__
 from .context import context_for
 from .db import connect, connect_path
 from .doctor import has_failures, run_checks
+from .hooks import install_hooks
+from .status import get_status
+from .watch import run_watch
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
@@ -28,6 +31,11 @@ def _ingest(args) -> None:
         f"ingested {repo['files']} files, {repo['symbols']} symbols, "
         f"{repo['imports']} imports, {notes['notes']} notes, {notes['mentions']} mentions"
     )
+    if repo.get("pruned") or repo.get("renamed") or notes.get("pruned"):
+        print(
+            f"pruned {repo.get('pruned', 0)} deleted files, "
+            f"{notes.get('pruned', 0)} deleted notes; migrated {repo.get('renamed', 0)} renames"
+        )
 
 
 def _init(args) -> None:
@@ -98,6 +106,47 @@ def _search(args) -> None:
         if len(label) > 90:
             label = label[:87] + "..."
         print(f"  {row['score']:.4f}  {label}")
+
+
+def _watch(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        project = args.project or Path(args.root).resolve().name
+        ingest_repo(db, args.root, project)
+        ingest_notes(db, args.root, project)
+        run_watch(db, args.root, project, interval=args.interval, debounce=args.debounce)
+    finally:
+        db.close()
+
+
+def _status(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        status = get_status(db, args.root, args.project)
+    finally:
+        db.close()
+    if args.json:
+        print(json.dumps(status, indent=2))
+        return
+    print(f"store: {connect_path(args.store)}")
+    counts = ", ".join(f"{label}={n}" for label, n in sorted(status["counts"].items()))
+    print(f"graph: {counts or '(empty)'}")
+    print(f"last ingest: {status['last_ingest_at'] or 'never'}")
+    if status["pending_total"]:
+        print(f"pending changes ({status['pending_total']}; run `loom ingest .` or `loom watch`):")
+        for kind in ("new", "modified", "deleted"):
+            for rel in status["pending"][kind][:20]:
+                print(f"  {kind:<8} {rel}")
+    else:
+        print("pending changes: none — graph is fresh")
+
+
+def _install_hooks(args) -> None:
+    for line in install_hooks(args.root, args.project):
+        print(line)
+    print("post-commit and post-checkout will now re-ingest this project (failures never block git)")
 
 
 def _doctor(args) -> None:
@@ -210,6 +259,24 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--limit", type=int, default=10)
     search.add_argument("--json", action="store_true", help="print machine-readable JSON")
     search.set_defaults(func=_search)
+
+    watch = sub.add_parser("watch", help="watch files and re-ingest on change")
+    watch.add_argument("root", nargs="?", default=".")
+    watch.add_argument("--project", default=None)
+    watch.add_argument("--interval", type=float, default=1.0, help="poll interval seconds")
+    watch.add_argument("--debounce", type=float, default=1.5, help="quiet window before ingest")
+    watch.set_defaults(func=_watch)
+
+    status = sub.add_parser("status", help="graph counts, last ingest, and pending changes")
+    status.add_argument("root", nargs="?", default=".")
+    status.add_argument("--project", default=None)
+    status.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    status.set_defaults(func=_status)
+
+    hooks = sub.add_parser("install-hooks", help="install git hooks that re-ingest after commit/checkout")
+    hooks.add_argument("root", nargs="?", default=".")
+    hooks.add_argument("--project", default=None)
+    hooks.set_defaults(func=_install_hooks)
 
     mcp_cmd = sub.add_parser("mcp", help="run the MCP server over stdio for coding agents")
     mcp_cmd.set_defaults(func=_mcp)

@@ -5,6 +5,7 @@ import {
   getContext,
   getGraph,
   getStats,
+  getStatus,
   remember,
   searchMemories,
   searchNodes,
@@ -76,6 +77,7 @@ const LABEL_MODES = ["auto", "all", "none"];
 export default function App() {
   const [graph, setGraph] = useState(EMPTY_GRAPH);
   const [stats, setStats] = useState([]);
+  const [freshness, setFreshness] = useState(null);
   const [selected, setSelected] = useState(null);
   const [context, setContext] = useState([]);
   const [hiddenKinds, setHiddenKinds] = useState(new Set());
@@ -118,9 +120,14 @@ export default function App() {
 
   async function loadAll() {
     try {
-      const [graphData, statsData] = await Promise.all([getGraph(), getStats()]);
+      const [graphData, statsData, statusData] = await Promise.all([
+        getGraph(),
+        getStats(),
+        getStatus().catch(() => null),
+      ]);
       setGraph(graphData);
       setStats(statsData);
+      setFreshness(statusData);
       setStatus("");
     } catch (error) {
       setStatus(`Could not load the graph: ${error.message}`);
@@ -239,6 +246,22 @@ export default function App() {
         </div>
         <div className="topbar-right">
           <div className="stats">
+            {freshness && (
+              <span
+                className={`stat freshness${freshness.pending_total ? " stale" : ""}`}
+                title={
+                  freshness.pending_total
+                    ? `${freshness.pending_total} file(s) changed since the last ingest — run \`loom ingest .\` or \`loom watch\``
+                    : "Graph is up to date with the files on disk"
+                }
+              >
+                {freshness.pending_total
+                  ? `${freshness.pending_total} pending change${freshness.pending_total > 1 ? "s" : ""}`
+                  : freshness.last_ingest_at
+                    ? `updated ${new Date(freshness.last_ingest_at).toLocaleTimeString()}`
+                    : "never ingested"}
+              </span>
+            )}
             {stats.map((row) => (
               <span className="stat" key={row.label}>
                 <i

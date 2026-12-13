@@ -13,6 +13,7 @@ from loom.context import context_for
 from loom.db import connect
 from loom.memory import remember as _remember
 from loom.retrieve import search_memories
+from loom.status import get_status
 from loom.store import resolve_store
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -104,6 +105,13 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
         return []
     with _lock:
         return search_memories(_db, q, limit)
+
+
+@app.get("/api/status")
+async def status() -> dict:
+    with _lock:
+        result = get_status(_db, ROOT)
+    return {"store": str(STORE), **result}
 
 
 @app.get("/api/health")

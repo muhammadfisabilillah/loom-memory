@@ -46,7 +46,7 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** orang asing bisa `pip install loom-context-graph`, menjalankan `loom setup`, dan dapat nilai dalam < 5 menit tanpa baca source.
 
-- [ ] Publish `loom-context-graph` ke PyPI (versi `0.2.0`) — metadata `pyproject.toml` ✅, workflow trusted-publishing `.github/workflows/publish.yml` ✅; **tinggal setup trusted publisher di pypi.org + push tag**
+- [x] Publish `loom-context-graph` ke PyPI (versi `0.2.0`) — ✅ terpublish 2026-12-13 via trusted publishing (pending publisher cocok, workflow sukses 33 detik)
 - [x] CI (GitHub Actions): unit test, graph check, build wheel + verifikasi UI ikut ter-bundle, smoke MCP (`.github/workflows/ci.yml`, `tests/`)
 - [x] Quickstart 3 langkah di README; GIF/demo 60 detik: skrip potongan 60 detik ada di `docs/demo-script.md`, rekaman GIF menyusul
 - [x] `loom doctor`: cek Python, dependencies, store/graph, registrasi MCP, `loom` command; setiap masalah disertai fix (`loom/doctor.py`)
@@ -64,13 +64,13 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** graph otomatis mengikuti perubahan kode; user tidak perlu ingat menjalankan `loom ingest`.
 
-- [ ] File watcher: ingest inkremental per file berubah (`loom watch`), debounce saat banyak file berubah
-- [ ] Prune file/symbol terhapus dari graph (sekarang ingest hanya `MERGE`, tidak menghapus yang hilang)
-- [ ] Git hook opsional (`loom install-hooks`): re-ingest setelah commit/checkout
-- [ ] Deteksi rename file → pindahkan edge, jangan yatimkan memory yang `ABOUT` file lama
-- [ ] Status freshness di CLI & UI ("terakhir di-ingest 2 menit lalu, 3 file berubah")
+- [x] File watcher: ingest inkremental per file berubah (`loom watch`, polling stdlib + debounce, `loom/watch.py`)
+- [x] Prune file/symbol terhapus dari graph (+ simbol/import/link basi dibersihkan saat file berubah)
+- [x] Git hook opsional (`loom install-hooks`): re-ingest setelah commit/checkout, tidak pernah menggagalkan git
+- [x] Deteksi rename file → pindahkan edge `ABOUT`/`MENTIONS` (pairing unik via ukuran + irisan nama simbol), jangan yatimkan memory
+- [x] Status freshness di CLI (`loom status`), API (`/api/status`), & UI (badge "updated HH:MM:SS" / "N pending changes"); `last_ingest_at` di Project node, `mtime` (ns) di File node
 
-**Definition of done:** ubah 1 file → dalam < 5 detik graph & memory terkait ter-update; hapus file → node & edge-nya hilang; tidak ada node hantu setelah rename.
+**Definition of done:** ubah 1 file → dalam < 5 detik graph & memory terkait ter-update; hapus file → node & edge-nya hilang; tidak ada node hantu setelah rename. ✅ Terbukti via 16 unit test (`tests/test_fase2.py`) + E2E watcher proses-terpisah.
 
 **Risiko:**Relate thread-affine (lihat catatan `TODO.md:75`) — watcher harus berbagi satu koneksi/thread dengan benar, jangan buka koneksi per-event.
 

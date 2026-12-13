@@ -6,6 +6,7 @@ async function request(path, options) {
 
 export const getGraph = () => request("/api/graph");
 export const getStats = () => request("/api/stats");
+export const getStatus = () => request("/api/status");
 
 export const getContext = (key, limit = 40) =>
   request(`/api/context?key=${encodeURIComponent(key)}&limit=${limit}`);

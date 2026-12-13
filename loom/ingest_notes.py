@@ -27,11 +27,21 @@ def _iter_notes(root: Path):
         yield path
 
 
-def ingest_notes(db, root: str | Path = ".", project_name: str | None = None) -> dict:
-    """Create Note nodes, LINKS_TO between notes, and MENTIONS to code."""
+def _clear_outgoing(db, rel: str) -> None:
+    """Drop a note's stale LINKS_TO/MENTIONS before re-adding current ones."""
+    db.execute("MATCH (n:Note {path: $path})-[r:LINKS_TO]->() DELETE r", {"path": rel})
+    db.execute("MATCH (n:Note {path: $path})-[r:MENTIONS]->() DELETE r", {"path": rel})
+
+
+def ingest_notes(db, root: str | Path = ".", project_name: str | None = None,
+                 prune: bool = True) -> dict:
+    """Create Note nodes, LINKS_TO between notes, and MENTIONS to code.
+
+    With `prune`, Note nodes whose files vanished from disk are removed.
+    """
     root = Path(root).resolve()
     project_name = project_name or root.name
-    stats = {"notes": 0, "links": 0, "mentions": 0, "unresolved": 0}
+    stats = {"notes": 0, "links": 0, "mentions": 0, "unresolved": 0, "pruned": 0}
 
     db.execute("MERGE (p:Project {name: $name})", {"name": project_name})
 
@@ -56,10 +66,19 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None) ->
         )
         stats["notes"] += 1
 
+    if prune:
+        stored = {row["path"] for row in db.execute("MATCH (n:Note) RETURN n.path AS path")}
+        for rel in stored - set(notes):
+            db.execute("MATCH (n:Note {path: $path}) DETACH DELETE n", {"path": rel})
+            stats["pruned"] += 1
+
     by_name: dict[str, str] = {}
     for rel, (title, _) in notes.items():
         by_name.setdefault(title.lower(), rel)
         by_name.setdefault(Path(rel).stem.lower(), rel)
+
+    for rel in notes:
+        _clear_outgoing(db, rel)
 
     for rel, (_, text) in notes.items():
         for raw in WIKILINK.findall(text):

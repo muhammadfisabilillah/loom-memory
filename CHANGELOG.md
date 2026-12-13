@@ -4,6 +4,26 @@ All notable changes to Loom are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `loom watch` — polling watcher (stdlib only, debounced) that re-ingests
+  changed files incrementally while you work.
+- `loom status` + `GET /api/status` — graph counts, `last_ingest_at`, and
+  pending (new/modified/deleted) files; the web UI shows a freshness badge.
+- `loom install-hooks` — git `post-commit`/`post-checkout` hooks that
+  re-ingest the project (never fail the git operation).
+
+### Changed
+
+- Ingestion is incremental-capable (`only=` paths) and reconciling:
+  deleted files/notes and stale symbols/imports/links are pruned instead of
+  lingering as ghost nodes; edges of renamed files are migrated to the new
+  path by symbol overlap + size.
+- File nodes now store `mtime` (ns) and the Project node stores
+  `last_ingest_at`.
+
 ## [0.2.0] - 2026-12-13
 
 First standalone release track after the hackathon: everything needed for a
