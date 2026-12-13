@@ -19,6 +19,22 @@ That is the difference between "similar text" and "connected context": a memory 
 
 ![Loom web UI](docs/ui.png)
 
+## Quickstart (under 5 minutes)
+
+```bash
+pip install loom-context-graph        # 1. install
+cd path/to/your-project         # 2. go to your project
+loom setup                      # 3. init + ingest + register MCP with your agent
+loom doctor                     # verify everything (Python, deps, store, MCP)
+loom context src/main.py        # ask what context matters for a file
+```
+
+`loom setup` creates `.loom/loom.rl`, ingests code and notes, and registers the
+`loom` MCP server with every supported agent client it finds (OpenCode,
+Claude Desktop, Cursor). Restart your agent afterwards and it can call
+`context`, `remember`, and `search` directly. No Node and no server needed —
+everything runs locally from the single store file.
+
 ## How it uses Relate
 
 - **Mode:** single file (`data/loom.rl`) by default. A directory store is supported with `--store`.
@@ -36,7 +52,7 @@ Prerequisites: Python 3.11+.
 The fastest path is one command:
 
 ```bash
-pip install -e path/to/loom      # or: pip install loom-context once published
+pip install -e path/to/loom      # or: pip install loom-context-graph once published
 cd path/to/your-project
 loom setup                       # init + ingest + register MCP, then prints the UI URL
 loom ui                          # opens http://127.0.0.1:8000

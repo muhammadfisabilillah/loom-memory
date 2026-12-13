@@ -1,0 +1,33 @@
+name: Publish to PyPI
+
+# One-time setup on pypi.org (project "loom-context-graph" -> Settings ->
+# Publishing -> GitHub): trusted publisher for repo
+# muhammadfisabilillah/loom-memory, workflow publish.yml, environment pypi.
+# After that, pushing a tag like v0.2.0 builds and uploads sdist + wheel.
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # PyPI trusted publishing (OIDC, no token secret)
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

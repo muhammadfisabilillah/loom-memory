@@ -166,7 +166,7 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
 
         if suffix == ".py":
             try:
-                tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+                tree = ast.parse(path.read_text(encoding="utf-8-sig", errors="replace"))
             except SyntaxError:
                 continue
 
@@ -201,7 +201,7 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None) -> 
                 stats["imports"] += 1
 
         elif suffix in JS_SUFFIXES:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
 
             for name, kind in _collect_js_symbols(text):
                 db.execute(

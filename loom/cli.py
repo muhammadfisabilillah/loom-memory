@@ -6,8 +6,10 @@ import argparse
 import json
 from pathlib import Path
 
+from . import __version__
 from .context import context_for
 from .db import connect, connect_path
+from .doctor import has_failures, run_checks
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
@@ -98,6 +100,22 @@ def _search(args) -> None:
         print(f"  {row['score']:.4f}  {label}")
 
 
+def _doctor(args) -> None:
+    checks = run_checks(args.store, args.project)
+    if args.json:
+        print(json.dumps([check.as_dict() for check in checks], indent=2))
+    else:
+        for check in checks:
+            print(f"[{check.status:<4}] {check.name}: {check.detail}")
+            if check.fix:
+                print(f"       fix: {check.fix}")
+        failed = sum(1 for check in checks if check.status == "fail")
+        warned = sum(1 for check in checks if check.status == "warn")
+        print(f"\n{len(checks)} checks, {failed} failed, {warned} warnings")
+    if has_failures(checks):
+        raise SystemExit(1)
+
+
 def _mcp(args) -> None:
     from .mcp_server import run
 
@@ -149,7 +167,13 @@ def _setup(args) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="loom", description="Connected context for coding agents.")
     parser.add_argument("--store", default=None, help="Relate store path (default: data/loom.rl)")
+    parser.add_argument("--version", action="version", version=f"loom {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    doctor = sub.add_parser("doctor", help="check Python, dependencies, store, and MCP registration")
+    doctor.add_argument("--project", default=None, help="project directory (default: current)")
+    doctor.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    doctor.set_defaults(func=_doctor)
 
     init = sub.add_parser("init", help="create a .loom/loom.rl store in a project folder")
     init.add_argument("directory", nargs="?", default=".", help="project folder (default: current)")

@@ -2,6 +2,13 @@
 
 Target: 1:50. Record at 1400x900 with the UI open and a terminal beside it.
 
+## 60-second cut (README GIF)
+
+1. `pip install loom-context-graph && loom setup` in a small example repo (~15s).
+2. `loom context src/main.py` — point at the ranked list with reasons (~15s).
+3. `loom ui`, click the same file, show the graph highlight (~15s).
+4. In the agent, ask it to use the `loom` MCP tool `context` (~15s).
+
 ## 0:00-0:15 - The problem
 
 > "Coding agents forget. The context that would make them useful is scattered

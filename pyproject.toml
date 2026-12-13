@@ -3,13 +3,23 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "loom-context"
-version = "0.1.0"
+name = "loom-context-graph"
+version = "0.2.0"
 description = "A local context graph that connects code, notes, and agent memories."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 keywords = ["graph", "context", "agents", "cypher", "relate", "mcp"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = [
     "relate-db>=1.5.0",
     "fastapi>=0.115",
@@ -17,8 +27,16 @@ dependencies = [
     "mcp>=2.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/muhammadfisabilillah/loom-memory"
+Repository = "https://github.com/muhammadfisabilillah/loom-memory"
+Issues = "https://github.com/muhammadfisabilillah/loom-memory/issues"
+
 [project.scripts]
 loom = "loom.cli:main"
+
+[project.optional-dependencies]
+dev = ["build", "twine"]
 
 [tool.setuptools]
 packages = ["loom", "app"]

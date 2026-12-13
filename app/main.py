@@ -21,7 +21,7 @@ if not (UI / "index.html").is_file():
     # installed package: the build lives inside the loom package
     UI = pathlib.Path(__file__).resolve().parent.parent / "loom" / "_webui"
 
-app = FastAPI(title="Loom", version="0.1.0")
+app = FastAPI(title="Loom", version="0.2.0")
 
 _db = connect()
 STORE = resolve_store()

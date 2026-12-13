@@ -38,7 +38,7 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None) ->
     notes: dict[str, tuple[str, str]] = {}
     for path in _iter_notes(root):
         rel = relative_path(path, root)
-        text = path.read_text(encoding="utf-8", errors="replace")[:MAX_TEXT]
+        text = path.read_text(encoding="utf-8-sig", errors="replace")[:MAX_TEXT]
         title = _note_title(text, path)
         notes[rel] = (title, text)
         db.execute(

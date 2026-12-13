@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt build
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Graph checks (idempotency + retrieval)
+        run: python scripts/check.py
+
+      - name: MCP smoke test
+        run: python scripts/smoke_mcp.py
+
+      - name: Build wheel and verify the bundled UI ships inside it
+        run: |
+          python -m build
+          python - <<'PY'
+          import glob, zipfile
+          wheel = sorted(glob.glob("dist/*.whl"))[-1]
+          names = zipfile.ZipFile(wheel).namelist()
+          assert any(n.startswith("loom/_webui/") and n.endswith(".html") for n in names), names
+          assert any(n == "app/main.py" for n in names), names
+          print(f"OK: {wheel} ships the web UI ({len(names)} files)")
+          PY
