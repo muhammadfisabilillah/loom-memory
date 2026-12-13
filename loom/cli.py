@@ -16,7 +16,8 @@ from .watch import run_watch
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
 from .memory import remember
-from .retrieve import hybrid_context, search_memories
+from .reembed import reembed
+from .retrieve import hybrid_context, search_all, search_memories
 from .schema import ensure_schema
 from .store import STORE_ENV, init_store
 
@@ -65,8 +66,10 @@ def _ui(args) -> None:
 def _remember(args) -> None:
     db = connect(args.store)
     ensure_schema(db)
-    result = remember(db, args.text, args.about, args.source, args.project)
-    print(f"remembered {result['id']} ({result['node']} nodes, {result['topic']} topics)")
+    result = remember(db, args.text, args.about, args.source, args.project,
+                      confidence=args.confidence, dedupe=not args.force)
+    suffix = " (duplicate, not stored)" if result.get("deduped") else ""
+    print(f"remembered {result['id']} ({result['node']} nodes, {result['topic']} topics){suffix}")
 
 
 def _context(args) -> None:
@@ -87,12 +90,27 @@ def _context(args) -> None:
         if len(label) > 90:
             label = label[:87] + "..."
         via = " > ".join(row["via"]) if row.get("via") else ""
-        print(f"  {row['distance']}  {row['kind']:<8} {label}  [{via}]")
+        print(f"  {row.get('score', 0):.2f}  {row['kind']:<8} {label}  [{via}]")
 
 
 def _search(args) -> None:
     db = connect(args.store)
     ensure_schema(db)
+    if args.all:
+        rows = search_all(db, args.query, args.limit)
+        if args.json:
+            print(json.dumps(rows, indent=2, default=str))
+            return
+        if not rows:
+            print(f"nothing similar to {args.query!r}")
+            return
+        print(f"memories, symbols and notes similar to {args.query!r}:")
+        for row in rows:
+            label = str(row.get("label") or row.get("text") or "").replace("\n", " ")
+            if len(label) > 90:
+                label = label[:87] + "..."
+            print(f"  {row['score']:.4f}  [{row['kind']}] {label}")
+        return
     rows = search_memories(db, args.query, args.limit)
     if args.json:
         print(json.dumps(rows, indent=2, default=str))
@@ -106,6 +124,19 @@ def _search(args) -> None:
         if len(label) > 90:
             label = label[:87] + "..."
         print(f"  {row['score']:.4f}  {label}")
+
+
+def _reembed(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        counts = reembed(db, force=args.force)
+    finally:
+        db.close()
+    print(
+        f"re-embedded ({counts['embedder']}): "
+        + ", ".join(f"{label}={counts[label]}" for label in ("Memory", "Symbol", "Note"))
+    )
 
 
 def _watch(args) -> None:
@@ -244,6 +275,8 @@ def build_parser() -> argparse.ArgumentParser:
     mem.add_argument("--about", action="append", default=[])
     mem.add_argument("--source", default="cli")
     mem.add_argument("--project", default=None)
+    mem.add_argument("--confidence", type=float, default=1.0, help="0..1 confidence in this memory")
+    mem.add_argument("--force", action="store_true", help="store even if a duplicate exists")
     mem.set_defaults(func=_remember)
 
     ctx = sub.add_parser("context", help="show context connected to a file or symbol")
@@ -258,7 +291,12 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=10)
     search.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    search.add_argument("--all", action="store_true", help="search memories, symbols and notes")
     search.set_defaults(func=_search)
+
+    reembed_cmd = sub.add_parser("reembed", help="(re)compute embeddings with the active embedder")
+    reembed_cmd.add_argument("--force", action="store_true", help="recompute all embeddings")
+    reembed_cmd.set_defaults(func=_reembed)
 
     watch = sub.add_parser("watch", help="watch files and re-ingest on change")
     watch.add_argument("root", nargs="?", default=".")

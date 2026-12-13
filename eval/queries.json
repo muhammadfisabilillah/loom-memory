@@ -1,0 +1,16 @@
+[
+  {"query": "where is the web server defined", "expect_kind": "Memory", "expect": "FastAPI"},
+  {"query": "where does the Relate store file live on disk", "expect_kind": "Memory", "expect": "loom.rl"},
+  {"query": "128 dimension hashing embedder vector", "expect_kind": "Memory", "expect": "128-dimension"},
+  {"query": "markdown notes wikilinks become links_to mentions", "expect_kind": "Memory", "expect": "LINKS_TO"},
+  {"query": "coding agent MCP server tools context remember search", "expect_kind": "Memory", "expect": "MCP"},
+  {"query": "hybrid context fuses graph neighbours vector ranked memories", "expect_kind": "Memory", "expect": "Hybrid context fuses"},
+  {"query": "pip installable loom command per-project store", "expect_kind": "Memory", "expect": ".loom/loom.rl"},
+  {"query": "context ranked by shortest relationship path reason", "expect_kind": "Memory", "expect": "shortest relationship path"},
+  {"query": "python imports resolved into edges ingestion walks repo", "expect_kind": "Memory", "expect": "IMPORTS edges"},
+  {"query": "react dashboard vite built into ui", "expect_kind": "Memory", "expect": "React dashboard"},
+  {"seed": "loom/db.py", "query": "where is the web server defined", "expect_kind": "Memory", "expect": "FastAPI"},
+  {"seed": "loom/db.py", "query": "", "expect_kind": "Symbol", "expect": "connect"},
+  {"seed": "app/main.py", "query": "react dashboard vite ui assets", "expect_kind": "Memory", "expect": "React dashboard"},
+  {"seed": "loom/context.py", "query": "shortest path ranking reason score", "expect_kind": "Memory", "expect": "shortest relationship path"}
+]

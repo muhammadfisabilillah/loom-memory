@@ -6,6 +6,25 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Fase 3: retrieval quality)
+
+- Pluggable embedders (`LOOM_EMBEDDER=hash|local|api`); `hash` default is
+  unchanged and offline, `local` uses sentence-transformers, `api` uses an
+  OpenAI-compatible endpoint (stdlib HTTPS). Vector indexes are created at
+  the active backend's dimension (`LOOM_EMBED_DIM` overrides for hash).
+- Embeddings for Symbol and Note nodes (new `symbol_embedding` /
+  `note_embedding` indexes); semantic search spans memories + symbols +
+  notes (`loom search --all`, MCP `search(documents=true)`, `/api/semantic`).
+- Hybrid reranking via Reciprocal Rank Fusion across graph/vector lists,
+  with per-memory confidence and recency weights; every result carries `score`.
+- Memory lifecycle: `confidence` property, exact/near-duplicate detection
+  on `remember` (returns the existing id; `--force` bypasses), and
+  contradiction flagging (`contradicts_with`) for similar-but-negated
+  memories about the same target.
+- `loom reembed` (idempotent backfill; `--force` after backend switches).
+- Retrieval benchmark `scripts/eval_retrieval.py` over `eval/queries.json`,
+  wired into CI: Recall@10 0.929 / MRR 0.782 at introduction (gate ≥ 0.8).
+
 ### Added
 
 - `loom watch` — polling watcher (stdlib only, debounced) that re-ingests

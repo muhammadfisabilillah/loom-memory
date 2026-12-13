@@ -90,15 +90,17 @@ def main() -> int:
         )[0]["n"]
         if exists:
             continue
+        vector = embed(text, DIM)
         db.execute(
             "MERGE (m:Memory {id: $id}) "
             "SET m.text = $text, m.created_at = $created_at, m.source = 'demo', "
-            "m.embedding = vector($embedding, 128, FLOAT32)",
+            "m.confidence = 1.0, "
+            f"m.embedding = vector($embedding, {len(vector)}, FLOAT32)",
             {
                 "id": memory_id,
                 "text": text,
                 "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "embedding": embed(text, DIM),
+                "embedding": vector,
             },
         )
         db.execute(

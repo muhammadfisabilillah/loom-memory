@@ -156,6 +156,19 @@ python -m loom mcp
 ```
 
 The MCP server exposes three tools: `context`, `remember`, and `search`.
+`search` can also span symbols and notes (`documents=true`, or
+`loom search "..." --all` on the CLI); `remember` accepts a `confidence`
+(0..1) and deduplicates exact/near-identical memories unless forced.
+
+### Embedding backends
+
+Vector search runs over memories, symbols, and notes. The default embedder
+is the dependency-free hashed embedder (offline, 128-dim). For semantic
+quality, set `LOOM_EMBEDDER=local` (needs `pip install loom-context-graph[local]`)
+or `LOOM_EMBEDDER=api` (needs `LOOM_EMBED_API_KEY`), then run
+`loom reembed --force` once. Hybrid results are fused with Reciprocal Rank
+Fusion and weighted per memory by confidence and recency; retrieval quality
+is regression-tested in CI (`scripts/eval_retrieval.py`, Recall@10 ≥ 0.8).
 
 ### Register Loom in your agent client
 

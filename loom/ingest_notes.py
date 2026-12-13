@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .db import connect
+from .embed import embed_text, vector_call
 from .schema import ensure_schema
 from .util import SKIP_DIRS, node_id, relative_path
 
@@ -51,10 +52,12 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None,
         text = path.read_text(encoding="utf-8-sig", errors="replace")[:MAX_TEXT]
         title = _note_title(text, path)
         notes[rel] = (title, text)
+        vector = embed_text(text[:4000])
         db.execute(
             "MATCH (p:Project {name: $project}) "
             "MERGE (n:Note {id: $id}) "
-            "SET n.title = $title, n.path = $path, n.text = $text "
+            "SET n.title = $title, n.path = $path, n.text = $text, "
+            f"n.embedding = {vector_call(len(vector))} "
             "MERGE (p)-[:CONTAINS]->(n)",
             {
                 "project": project_name,
@@ -62,6 +65,7 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None,
                 "title": title,
                 "path": rel,
                 "text": text,
+                "embedding": vector,
             },
         )
         stats["notes"] += 1

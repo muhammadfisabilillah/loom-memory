@@ -80,12 +80,12 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** konteks yang benar-benar relevan ada di peringkat atas — terukur dengan angka.
 
-- [ ] Interface embedder pluggable di `loom/embed.py`: backend `hash` (default offline), `local-model` (model kecil lokal), `api` (opt-in)
-- [ ] Embed potongan kode & isi note, bukan hanya `Memory` (sekarang vector index hanya untuk memory, `loom/schema.py:12`)
-- [ ] Reranking hibrid yang disetel dari benchmark: skor = jarak graph + similaritas semantik + kebaruan + kepercayaan
-- [ ] Benchmark evaluasi retrieval: dataset query→file/memory yang diharapkan dari repo contoh; ukur Recall@10 & MRR di CI
-- [ ] Memory lifecycle: properti `confidence`, dedup otomatis, tandai memory bertentangan, decay per waktu/`created_at` (`loom/memory.py`)
-- [ ] Migrasi embedding lama: perintah `loom reembed` idempotent
+- [x] Interface embedder pluggable di `loom/embed.py`: backend `hash` (default offline, output identik dengan versi lama), `local` (sentence-transformers, extra `[local]`), `api` (OpenAI-compatible, stdlib HTTPS); dimensi index mengikuti backend aktif (`LOOM_EMBED_DIM`)
+- [x] Embed simbol & isi note, bukan hanya `Memory` (index `symbol_embedding`/`note_embedding` dibuat saat ingest; pencarian lintas ketiganya via `loom search --all`, MCP, `/api/semantic`)
+- [x] Reranking hibrid: Reciprocal Rank Fusion antar list graph/vektor, dengan bobot confidence × recency per memory; semua hasil membawa `score`
+- [x] Benchmark evaluasi retrieval: `eval/queries.json` (14 kasus) + `scripts/eval_retrieval.py`, di CI dengan gate Recall@10 ≥ 0.8 — hasil awal **0.929 / MRR 0.782**
+- [x] Memory lifecycle: properti `confidence` (0..1, clamp), dedup exact/near-duplicate saat `remember` (`--force` bypass), flag `contradicts_with` untuk memory mirip-tapi-negatif soal target sama, decay recency di ranking dari `created_at`
+- [x] Migrasi embedding lama: `loom reembed` idempotent (`--force` untuk ganti backend)
 
 **Definition of done:** Recall@10 benchmark ≥ 80% dan tidak turun > 2 poin dari versi sebelumnya; `loom search "kebalikannya dari X"` menemukan memory yang benar secara makna, bukan hanya kata yang sama.
 

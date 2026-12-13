@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from loom.context import context_for
 from loom.db import connect
 from loom.memory import remember as _remember
-from loom.retrieve import search_memories
+from loom.retrieve import search_all, search_memories
 from loom.status import get_status
 from loom.store import resolve_store
 
@@ -107,6 +107,14 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
         return search_memories(_db, q, limit)
 
 
+@app.get("/api/semantic")
+async def semantic(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
+    if not q.strip():
+        return []
+    with _lock:
+        return search_all(_db, q, limit)
+
+
 @app.get("/api/status")
 async def status() -> dict:
     with _lock:
@@ -124,6 +132,8 @@ class RememberRequest(BaseModel):
     text: str
     about: list[str] = []
     project: str | None = "loom"
+    confidence: float = 1.0
+    force: bool = False
 
 
 @app.post("/api/remember")
@@ -131,7 +141,8 @@ async def remember_memory(payload: RememberRequest) -> dict:
     if not payload.text.strip():
         return {"error": "text is required"}
     with _lock:
-        return _remember(_db, payload.text.strip(), payload.about, "ui", payload.project)
+        return _remember(_db, payload.text.strip(), payload.about, "ui", payload.project,
+                         confidence=payload.confidence, dedupe=not payload.force)
 
 
 app.mount("/", StaticFiles(directory=UI, html=True), name="ui")

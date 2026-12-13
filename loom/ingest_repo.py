@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from .db import connect
+from .embed import embed_text, vector_call
 from .schema import ensure_schema
 from .util import detect_language, iter_source_files, node_id, relative_path
 
@@ -296,10 +297,12 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None,
             parsed_symbols = _collect_symbols(tree)
             _prune_stale_symbols(db, rel, {name for name, _, _ in parsed_symbols})
             for symbol, kind, line in parsed_symbols:
+                vector = embed_text(f"{symbol} {kind} {rel}")
                 db.execute(
                     "MATCH (f:File {path: $file}) "
                     "MERGE (s:Symbol {id: $id}) "
-                    "SET s.name = $name, s.kind = $kind, s.path = $file, s.line = $line "
+                    "SET s.name = $name, s.kind = $kind, s.path = $file, s.line = $line, "
+                    f"s.embedding = {vector_call(len(vector))} "
                     "MERGE (f)-[:DEFINES]->(s)",
                     {
                         "file": rel,
@@ -307,6 +310,7 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None,
                         "name": symbol,
                         "kind": kind,
                         "line": line,
+                        "embedding": vector,
                     },
                 )
                 stats["symbols"] += 1
@@ -327,16 +331,19 @@ def ingest_repo(db, root: str | Path = ".", project_name: str | None = None,
             parsed_js = _collect_js_symbols(text)
             _prune_stale_symbols(db, rel, {name for name, _ in parsed_js})
             for name, kind in parsed_js:
+                vector = embed_text(f"{name} {kind} {rel}")
                 db.execute(
                     "MATCH (f:File {path: $file}) "
                     "MERGE (s:Symbol {id: $id}) "
-                    "SET s.name = $name, s.kind = $kind, s.path = $file "
+                    "SET s.name = $name, s.kind = $kind, s.path = $file, "
+                    f"s.embedding = {vector_call(len(vector))} "
                     "MERGE (f)-[:DEFINES]->(s)",
                     {
                         "file": rel,
                         "id": node_id("Symbol", f"{rel}::{name}"),
                         "name": name,
                         "kind": kind,
+                        "embedding": vector,
                     },
                 )
                 stats["symbols"] += 1

@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from .context import context_for as _context_for
 from .db import connect
 from .memory import remember as _remember
-from .retrieve import hybrid_context, search_memories as _search_memories
+from .retrieve import hybrid_context, search_all, search_memories as _search_memories
 
 mcp = MCPServer("loom")
 
@@ -45,16 +45,29 @@ async def context(key: str, query: str = "", depth: int = 3, limit: int = 40) ->
 
 
 @mcp.tool()
-async def remember(text: str, about: list[str] | None = None, project: str = "loom") -> str:
-    """Store a memory and attach it to files, symbols, notes, or topics."""
-    result = _remember(db(), text, about or [], "mcp", project or None)
-    return json.dumps(result)
+async def remember(
+    text: str, about: list[str] | None = None, project: str = "loom",
+    confidence: float = 1.0, force: bool = False,
+) -> str:
+    """Store a memory and attach it to files, symbols, notes, or topics.
+
+    Duplicates (exact or near-identical) return the existing memory id with
+    `deduped: true` unless `force` is set. `confidence` is 0..1.
+    """
+    result = _remember(db(), text, about or [], "mcp", project or None,
+                       confidence=confidence, dedupe=not force)
+    return json.dumps(result, default=str)
 
 
 @mcp.tool()
-async def search(query: str, limit: int = 10) -> str:
-    """Search memories by meaning with the vector index."""
-    return json.dumps(_search_memories(db(), query, limit), indent=2, default=str)
+async def search(query: str, limit: int = 10, documents: bool = False) -> str:
+    """Search by meaning with the vector indexes.
+
+    Default searches memories only; `documents=True` also searches symbols
+    and notes and returns one merged ranking.
+    """
+    rows = search_all(db(), query, limit) if documents else _search_memories(db(), query, limit)
+    return json.dumps(rows, indent=2, default=str)
 
 
 def run() -> None:

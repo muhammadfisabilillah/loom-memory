@@ -32,6 +32,9 @@ jobs:
       - name: Graph checks (idempotency + retrieval)
         run: python scripts/check.py
 
+      - name: Retrieval benchmark (Recall@10 >= 0.8)
+        run: python scripts/eval_retrieval.py
+
       - name: MCP smoke test
         run: python scripts/smoke_mcp.py
 
