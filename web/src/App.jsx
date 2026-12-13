@@ -4,6 +4,7 @@ import { KIND_COLORS } from "./colors";
 import {
   getContext,
   getGraph,
+  getReport,
   getStats,
   getStatus,
   remember,
@@ -78,6 +79,7 @@ export default function App() {
   const [graph, setGraph] = useState(EMPTY_GRAPH);
   const [stats, setStats] = useState([]);
   const [freshness, setFreshness] = useState(null);
+  const [report, setReport] = useState(null);
   const [selected, setSelected] = useState(null);
   const [context, setContext] = useState([]);
   const [hiddenKinds, setHiddenKinds] = useState(new Set());
@@ -120,14 +122,16 @@ export default function App() {
 
   async function loadAll() {
     try {
-      const [graphData, statsData, statusData] = await Promise.all([
+      const [graphData, statsData, statusData, reportData] = await Promise.all([
         getGraph(),
         getStats(),
         getStatus().catch(() => null),
+        getReport().catch(() => null),
       ]);
       setGraph(graphData);
       setStats(statsData);
       setFreshness(statusData);
+      setReport(reportData);
       setStatus("");
     } catch (error) {
       setStatus(`Could not load the graph: ${error.message}`);
@@ -272,6 +276,23 @@ export default function App() {
               </span>
             ))}
           </div>
+          {report && (
+            <details className="help report">
+              <summary title="Graph health report">!</summary>
+              <div className="help-body">
+                <h4>Graph report</h4>
+                <p>
+                  <b>{report.cycle_count}</b> circular import(s), <b>{report.orphan_count}</b> orphan file(s)
+                </p>
+                {report.cycles.slice(0, 5).map((cycle) => (
+                  <p key={cycle.join(">")} className="report-cycle">{cycle.join(" → ")}</p>
+                ))}
+                {report.orphans.slice(0, 10).map((path) => (
+                  <p key={path} className="report-cycle">{path}</p>
+                ))}
+              </div>
+            </details>
+          )}
           <details className="help">
             <summary title="What am I looking at?">?</summary>
             <div className="help-body">

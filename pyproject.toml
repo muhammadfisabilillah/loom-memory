@@ -38,6 +38,14 @@ loom = "loom.cli:main"
 [project.optional-dependencies]
 dev = ["build", "twine"]
 local = ["sentence-transformers>=2.2"]
+treesitter = [
+    "tree-sitter>=0.22",
+    "tree-sitter-go",
+    "tree-sitter-rust",
+    "tree-sitter-java",
+    "tree-sitter-javascript",
+    "tree-sitter-typescript",
+]
 
 [tool.setuptools]
 packages = ["loom", "app"]

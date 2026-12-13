@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from loom.context import context_for
+from loom.report import graph_report
 from loom.db import connect
 from loom.memory import remember as _remember
 from loom.retrieve import search_all, search_memories
@@ -105,6 +106,12 @@ async def memories(q: str, limit: int = Query(10, ge=1, le=50)) -> list[dict]:
         return []
     with _lock:
         return search_memories(_db, q, limit)
+
+
+@app.get("/api/report")
+async def report() -> dict:
+    with _lock:
+        return graph_report(_db)
 
 
 @app.get("/api/semantic")

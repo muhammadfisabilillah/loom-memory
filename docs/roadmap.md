@@ -97,13 +97,13 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** graph cukup kaya untuk menjawab "apa yang terdampak kalau saya ubah ini?".
 
-- [ ] Parser tree-sitter: Go, Rust, Java (JS/TS pindah dari regex `loom/ingest_repo.py:15` ke tree-sitter)
-- [ ] Relasi baru: `CALLS` (symbol→symbol), `INHERITS`, `TESTS_FOR`, `DEPENDS_ON` (dari `pyproject.toml`/`package.json`)
-- [ ] Endpoint API & route sebagai node (`Route`), file config/env sebagai node
-- [ ] Query dampak: `loom context <file> --impact` → semua yang bergantung transitif
-- [ ] Circular import & file yatim sebagai laporan di UI (dari edge yang sudah ada)
+- [x] Parser tree-sitter: Go, Rust, Java, JS/TS (`loom/treeparse.py`, extra `[treesitter]`; fallback regex tetap menghasilkan simbol+import bila grammar tidak terinstall)
+- [x] Relasi baru: `CALLS` (symbol→symbol, resolusi same-file → imported → unik-global, sadar inheritance), `INHERITS`, `TESTS_FOR`, `DEPENDS_ON` (dari `pyproject.toml`/`package.json` → node `Package`)
+- [x] Endpoint API & route sebagai node (`Route`: Python decorator AST, JS/Go/Java heuristic scan), file config ditandai `File.is_config`
+- [x] Query dampak: `loom context <file> --impact` (+ MCP `impact=true`) → semua yang bergantung transitif via IMPORTS+CALLS terbalik, per depth
+- [x] Circular import & file yatim sebagai laporan: `loom report`, `GET /api/report`, panel di UI
 
-**Definition of done:** di repo contoh Go/Rust/TS, import + call graph terisi; `--impact` pada file util tidak melewatkan pemanggil transitif.
+**Definition of done:** di repo contoh Go/Rust/TS, import + call graph terisi; `--impact` pada file util tidak melewatkan pemanggil transitif. ✅ Terbukti via `tests/test_fase4.py` (8 test termasuk fallback) + demo repo asli (impact `loom/db.py` = 26 file).
 
 ---
 

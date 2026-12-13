@@ -11,6 +11,8 @@ from .context import context_for
 from .db import connect, connect_path
 from .doctor import has_failures, run_checks
 from .hooks import install_hooks
+from .impact import impact_for
+from .report import graph_report
 from .status import get_status
 from .watch import run_watch
 from .ingest_notes import ingest_notes
@@ -74,6 +76,18 @@ def _remember(args) -> None:
 
 def _context(args) -> None:
     db = connect(args.store)
+    if getattr(args, "impact", False):
+        result = impact_for(db, args.key)
+        if args.json:
+            print(json.dumps(result, indent=2, default=str))
+            return
+        if not result["found"]:
+            print(f"no file found for {args.key!r}")
+            return
+        print(f"impact of {result['seed']}: {len(result['affected'])} dependent file(s)")
+        for row in result["affected"]:
+            print(f"  depth {row['depth']}  {row['path']}  (via {row['via']})")
+        return
     if args.query:
         rows = hybrid_context(db, args.key, args.query, args.depth, args.limit)
     else:
@@ -124,6 +138,23 @@ def _search(args) -> None:
         if len(label) > 90:
             label = label[:87] + "..."
         print(f"  {row['score']:.4f}  {label}")
+
+
+def _report(args) -> None:
+    db = connect(args.store)
+    try:
+        report = graph_report(db)
+    finally:
+        db.close()
+    if args.json:
+        print(json.dumps(report, indent=2, default=str))
+        return
+    print(f"circular imports: {report['cycle_count']}")
+    for cycle in report["cycles"]:
+        print("  " + " -> ".join(cycle))
+    print(f"orphan files: {report['orphan_count']}")
+    for path in report["orphans"]:
+        print(f"  {path}")
 
 
 def _reembed(args) -> None:
@@ -284,6 +315,7 @@ def build_parser() -> argparse.ArgumentParser:
     ctx.add_argument("--depth", type=int, default=3)
     ctx.add_argument("--limit", type=int, default=40)
     ctx.add_argument("--query", default=None, help="also rank memories by vector similarity")
+    ctx.add_argument("--impact", action="store_true", help="list files that transitively depend on this file")
     ctx.add_argument("--json", action="store_true", help="print machine-readable JSON")
     ctx.set_defaults(func=_context)
 
@@ -297,6 +329,10 @@ def build_parser() -> argparse.ArgumentParser:
     reembed_cmd = sub.add_parser("reembed", help="(re)compute embeddings with the active embedder")
     reembed_cmd.add_argument("--force", action="store_true", help="recompute all embeddings")
     reembed_cmd.set_defaults(func=_reembed)
+
+    report_cmd = sub.add_parser("report", help="circular imports and orphan files")
+    report_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    report_cmd.set_defaults(func=_report)
 
     watch = sub.add_parser("watch", help="watch files and re-ingest on change")
     watch.add_argument("root", nargs="?", default=".")

@@ -11,6 +11,9 @@ Coding agents forget. Every session starts cold, and the useful context is scatt
 The relationships that matter:
 
 - a file `IMPORTS` another file
+- a symbol `CALLS` another symbol; a class `INHERITS` its parent
+- a test file `TESTS_FOR` the file it exercises; a project `DEPENDS_ON` its packages
+- a file `EXPOSES` its HTTP routes
 - a note `MENTIONS` a file, symbol, or topic
 - a memory is `ABOUT` a file, symbol, or topic
 - a topic `LINKS_TO` notes, memories, and code
@@ -71,6 +74,8 @@ loom context src/main.py
 loom ui                          # opens the graph UI for this project
 loom install-mcp                 # register the MCP server with your agent
 loom watch                       # keep the graph fresh as you edit (Ctrl-C to stop)
+loom context src/db.py --impact  # which files transitively depend on this one?
+loom report                      # circular imports + orphan files
 loom status                      # last ingest + files changed since
 loom install-hooks               # optional: re-ingest after every git commit/checkout
 ```

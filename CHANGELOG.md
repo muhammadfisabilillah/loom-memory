@@ -6,6 +6,24 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Fase 4: graph depth & multi-language)
+
+- Tree-sitter parsing for Go, Rust, Java, and JS/TS (extra:
+  `loom-context-graph[treesitter]`; regex fallbacks keep symbols/imports
+  working without the grammars). Python keeps its AST parser, now also
+  extracting calls, inheritance, and HTTP routes.
+- New relationships: `CALLS` (symbol→symbol, resolved same-file → imported
+  → unique-global, inherited-method aware), `INHERITS`, `TESTS_FOR`
+  (naming-convention test files), `DEPENDS_ON` (Project→Package from
+  `pyproject.toml`/`package.json`), `EXPOSES`/`HANDLES` (File/Symbol→Route).
+- `Route` nodes for HTTP endpoints (FastAPI/Flask decorators, Express-style
+  calls, Go `HandleFunc`, Java mapping annotations); config files are
+  flagged with `File.is_config`.
+- `loom context --impact` (MCP `context(impact=true)`): transitive
+  dependents over reverse IMPORTS+CALLS with depth.
+- `loom report` + `GET /api/report` + UI panel: circular imports and
+  orphan files.
+
 ### Added (Fase 3: retrieval quality)
 
 - Pluggable embedders (`LOOM_EMBEDDER=hash|local|api`); `hash` default is

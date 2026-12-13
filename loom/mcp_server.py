@@ -15,6 +15,7 @@ from mcp.server.mcpserver import MCPServer
 
 from .context import context_for as _context_for
 from .db import connect
+from .impact import impact_for
 from .memory import remember as _remember
 from .retrieve import hybrid_context, search_all, search_memories as _search_memories
 
@@ -32,11 +33,15 @@ def db():
 
 
 @mcp.tool()
-async def context(key: str, query: str = "", depth: int = 3, limit: int = 40) -> str:
+async def context(key: str, query: str = "", depth: int = 3, limit: int = 40, impact: bool = False) -> str:
     """Return the graph context connected to a file, symbol, note, or memory.
 
     Pass a query to also rank memories by vector similarity (hybrid retrieval).
+    With `impact=True`, instead list files that transitively depend on `key`
+    (reverse IMPORTS/CALLS), with the depth each was reached at.
     """
+    if impact:
+        return json.dumps(impact_for(db(), key), indent=2, default=str)
     if query:
         rows = hybrid_context(db(), key, query, depth, limit)
     else:

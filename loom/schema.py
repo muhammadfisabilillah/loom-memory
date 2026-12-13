@@ -19,6 +19,8 @@ def statements(dim: int | None = None) -> list[str]:
         "CREATE CONSTRAINT note_id IF NOT EXISTS FOR (n:Note) REQUIRE n.id IS UNIQUE",
         "CREATE CONSTRAINT memory_id IF NOT EXISTS FOR (m:Memory) REQUIRE m.id IS UNIQUE",
         "CREATE CONSTRAINT topic_name IF NOT EXISTS FOR (t:Topic) REQUIRE t.name IS UNIQUE",
+        "CREATE CONSTRAINT package_name IF NOT EXISTS FOR (k:Package) REQUIRE k.name IS UNIQUE",
+        "CREATE CONSTRAINT route_id IF NOT EXISTS FOR (r:Route) REQUIRE r.id IS UNIQUE",
         index.format(name="memory_embedding", label="Memory", dim=dim),
         index.format(name="symbol_embedding", label="Symbol", dim=dim),
         index.format(name="note_embedding", label="Note", dim=dim),
