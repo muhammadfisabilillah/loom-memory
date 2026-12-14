@@ -2,6 +2,8 @@
 
 A local context graph that connects your code, notes, and agent memories, so an AI agent can retrieve the context that actually matters.
 
+**Website & docs:** https://loom-website-ten.vercel.app/
+
 The name is a nod to a loom: separate threads (code, notes, memories) woven into one fabric of context.
 
 ## Use case
@@ -129,7 +131,8 @@ Run the checks (idempotency + context retrieval):
 python scripts/check.py
 ```
 
-Run the web UI (prebuilt into `ui/`, so no Node needed):
+Run the web UI (the production build ships inside the package as
+`loom/_webui`, so no Node needed):
 
 ```bash
 loom ui                       # opens http://127.0.0.1:8000
@@ -138,14 +141,9 @@ uvicorn app.main:app --reload
 # open http://127.0.0.1:8000
 ```
 
-For frontend development (React + Vite in `web/`):
-
-```bash
-cd web
-npm install
-npm run dev      # proxy /api to the FastAPI server
-npm run build    # writes the production build into ../ui
-```
+The marketing/docs website lives in its own repository and is deployed at
+https://loom-website-ten.vercel.app/ — it is not part of this package.
+The graph UI below is the product UI shipped with Loom itself.
 
 Search memories by meaning (vector index):
 
@@ -242,11 +240,9 @@ The same four steps are available as a CLI, an HTTP API, a web UI, and three MCP
 
 ```
 loom/               Python package (ingestion, graph queries, CLI)
-  _webui/           Built UI shipped with the package (from scripts/sync_ui.py)
+  _webui/           Built product UI shipped with the package
 app/                FastAPI app serving the graph API and UI
-web/                React + Vite frontend (source)
-ui/                 Built frontend, served by FastAPI when run from this repo
-scripts/            Smoke test, checks, store prune, UI sync, PDF builder
+scripts/            Smoke test, checks, store prune, PDF builder
 docs/               Architecture, blueprint, demo script
 data/               The persistent Relate store (demo)
 ```
