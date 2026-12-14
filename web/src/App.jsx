@@ -2,16 +2,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import GraphCanvas from "./GraphCanvas";
 import { KIND_COLORS } from "./colors";
 import {
+  createProject,
   getContext,
   getGraph,
+  getHealth,
+  getProjectId,
+  getProjects,
   getReport,
   getReview,
   getStats,
   getStatus,
+  getToken,
+  isShareMode,
+  login as apiLogin,
+  logout as apiLogout,
   remember,
   reviewMemory,
   searchMemories,
   searchNodes,
+  setProjectId,
 } from "./api";
 
 const EMPTY_GRAPH = { nodes: [], edges: [] };
@@ -83,6 +92,12 @@ export default function App() {
   const [freshness, setFreshness] = useState(null);
   const [report, setReport] = useState(null);
   const [reviewItems, setReviewItems] = useState([]);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [loginUser, setLoginUser] = useState("");
+  const [loginPass, setLoginPass] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectIdState] = useState(getProjectId());
   const [selected, setSelected] = useState(null);
   const [context, setContext] = useState([]);
   const [hiddenKinds, setHiddenKinds] = useState(new Set());
@@ -127,7 +142,7 @@ export default function App() {
     try {
       const [graphData, statsData, statusData, reportData, reviewData] = await Promise.all([
         getGraph(),
-        getStats(),
+        getStats().catch(() => []),
         getStatus().catch(() => null),
         getReport().catch(() => null),
         getReview().catch(() => []),
@@ -143,9 +158,64 @@ export default function App() {
     }
   }
 
+  async function loadProjects() {
+    try {
+      const rows = await getProjects();
+      setProjects(rows);
+      if (!getProjectId() && rows.length) {
+        setProjectId(rows[0].id);
+        setProjectIdState(rows[0].id);
+      }
+    } catch {
+      setProjects([]);
+    }
+  }
+
   useEffect(() => {
-    loadAll();
+    (async () => {
+      try {
+        const health = await getHealth();
+        if (health.auth_required && !getToken() && !isShareMode()) {
+          setNeedsLogin(true);
+          return;
+        }
+      } catch {
+        /* offline/server error: fall through to loadAll's error state */
+      }
+      loadAll();
+      if (!isShareMode()) loadProjects();
+    })();
   }, []);
+
+  async function submitLogin(event) {
+    event.preventDefault();
+    setLoginError("");
+    try {
+      await apiLogin(loginUser, loginPass);
+      setNeedsLogin(false);
+      loadAll();
+      loadProjects();
+    } catch (error) {
+      setLoginError("Login failed — check username and password.");
+    }
+  }
+
+  function switchProject(nextId) {
+    setProjectId(nextId);
+    setProjectIdState(nextId);
+    loadAll();
+  }
+
+  async function submitNewProject(event) {
+    event.preventDefault();
+    const name = window.prompt("New project name:");
+    if (!name) return;
+    const created = await createProject(name);
+    setProjectId(created.id);
+    setProjectIdState(created.id);
+    await loadProjects();
+    loadAll();
+  }
 
   useEffect(() => {
     if (!query.trim()) {
@@ -245,6 +315,31 @@ export default function App() {
 
   return (
     <div className="app">
+      {needsLogin && (
+        <div className="login-overlay">
+          <form className="login-card" onSubmit={submitLogin}>
+            <h2>Loom</h2>
+            <p>Hosted mode — sign in to continue.</p>
+            <input
+              value={loginUser}
+              onChange={(e) => setLoginUser(e.target.value)}
+              placeholder="username"
+              autoComplete="username"
+              required
+            />
+            <input
+              type="password"
+              value={loginPass}
+              onChange={(e) => setLoginPass(e.target.value)}
+              placeholder="password"
+              autoComplete="current-password"
+              required
+            />
+            {loginError && <p className="login-error">{loginError}</p>}
+            <button type="submit">Sign in</button>
+          </form>
+        </div>
+      )}
       <header className="topbar">
         <div className="brand">
           <span className="logo">&#9672;</span>
@@ -254,6 +349,34 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
+          {isShareMode() && <span className="stat freshness stale">shared · read-only</span>}
+          {!isShareMode() && projects.length > 0 && (
+            <select
+              className="project-select"
+              value={projectId}
+              onChange={(e) => switchProject(e.target.value)}
+              title="Loom project"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          )}
+          {!isShareMode() && getToken() && (
+            <button
+              type="button"
+              className="project-select"
+              onClick={() => { apiLogout(); window.location.reload(); }}
+              title="Sign out"
+            >
+              Sign out
+            </button>
+          )}
+          {!isShareMode() && getToken() && (
+            <button type="button" className="project-select" onClick={submitNewProject} title="Create project">
+              + Project
+            </button>
+          )}
           <div className="stats">
             {freshness && (
               <span
