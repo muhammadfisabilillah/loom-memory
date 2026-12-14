@@ -200,6 +200,31 @@ Restart the client afterwards; the `loom` tools then appear alongside the
 built-in ones, so the agent can call `context`, `remember`, and `search`
 without you leaving the editor.
 
+### Hosted (team) mode
+
+Run the same server with auth and per-project stores for a team:
+
+```bash
+LOOM_REQUIRE_AUTH=1 LOOM_ADMIN_USER=alice LOOM_ADMIN_PASSWORD=... \
+LOOM_SERVER_DATA=.loom-server uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Users register/sign in from the UI or `POST /api/auth/login`, create
+projects (each gets its own store file under `LOOM_SERVER_DATA/projects/`),
+and invite members. Share links (`POST /api/projects/{id}/shares`) give
+read-only graph/context access. Local machines sync explicitly:
+
+```bash
+loom push --url https://loom.example.com --token $LOOM_TOKEN --project <hosted-project-id>
+loom pull --url https://loom.example.com --token $LOOM_TOKEN --project <hosted-project-id>
+```
+
+Optional: `LOOM_GITHUB_WEBHOOK_SECRET` + `LOOM_GITHUB_TOKEN` enable the
+`/api/webhooks/github` PR impact comments (dry-run unless
+`LOOM_GITHUB_COMMENT=1`); `LOOM_MAX_PROJECTS_PER_USER` and
+`LOOM_MAX_MEMORIES_PER_PROJECT` set quotas. Without `LOOM_REQUIRE_AUTH`
+the server behaves exactly like the local single-user demo.
+
 ## How it works
 
 1. **Ingest** (`loom ingest`) walks the repo and merges `Project`, `File`, and `Symbol` nodes, resolving Python imports with the `ast` module into `IMPORTS` edges. It then reads every markdown note into `Note` nodes, turning wikilinks into `LINKS_TO` and code paths into `MENTIONS`.

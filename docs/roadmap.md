@@ -127,16 +127,16 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** web yang sudah deploy berubah dari demo single-user menjadi alat kolaborasi.
 
-- [ ] Auth + multi-project + multi-user di FastAPI (`app/main.py`): kepemilikan store per project, izin baca/tulis
-- [ ] Amankan `POST /api/remember` (`app/main.py:121`) dengan auth & validasi
-- [ ] Sinkronisasi cloud opt-in: store lokal tetap sumber kebenaran, cloud hanya replikasi antar mesin/teammate
-- [ ] Share link graph (read-only) + export/import store
-- [ ] Analisis dampak PR via GitHub App/webhook: "PR menyentuh 3 file dengan memory kritis"
-- [ ] Halaman admin kecil: kuota, audit log siapa menulis memory apa
+- [x] Auth + multi-project + multi-user di FastAPI (`app/main.py` + `loom/serverstate.py`): user PBKDF2 + sesi Bearer, store Relate terpisah per project, membership owner/admin/member, koneksi dimiliki satu worker thread (menghormati batas thread-affine & single-open Relate)
+- [x] Amankan `POST /api/remember` dengan auth, membership tulis, validasi, kuota memori per project, dan audit
+- [x] Sinkronisasi cloud opt-in: `loom push`/`loom pull` (export/import zip via API), lokal tetap sumber kebenaran, salinan lama disimpan sebagai `.bak` di kedua sisi
+- [x] Share link graph (read-only, token ter-hash + expiry) + export/import store
+- [x] Analisis dampak PR via webhook GitHub (HMAC-SHA256, dry-run default, posting komentar hanya bila `LOOM_GITHUB_COMMENT=1` — bukan GitHub App/Marketplace)
+- [x] Admin: `/api/admin/stats` + `/api/admin/audit` (siapa menulis apa, kapan), kuota project per user & memori per project; audit juga per project
 
-**Definition of done:** dua developer di dua mesin melihat memory & graph yang sama untuk satu project; PR yang menyentuh file berkepentingan tinggi mendapat komentar konteks otomatis.
+**Definition of done:** dua developer di dua mesin melihat memory & graph yang sama untuk satu project; PR yang menyentuh file berkepentingan tinggi mendapat komentar konteks otomatis. ✅ Terbukti via `tests/test_fase6_state.py`, `tests/test_fase6_api.py` (isolasi antar user/project, share, webhook bertanda tangan), dan `tests/test_fase6_sync.py` (push/pull ke server live sungguhan).
 
-**Keputusan produk di akhir fase ini:** apakah cloud-first untuk tim, atau tetap local-first dengan sync sebagai add-on. Jangan putuskan sebelum Fase 1–5 punya pengguna nyata.
+**Keputusan produk di akhir fase ini:** tetap **local-first dengan sync sebagai add-on** — mode lokal tanpa auth adalah default yang persis sama seperti demo, hosted mode hanya aktif lewat `LOOM_REQUIRE_AUTH=1`. Tinjau ulang hanya setelah ada pengguna hosted nyata.
 
 ---
 

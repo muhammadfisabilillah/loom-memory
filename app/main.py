@@ -48,7 +48,7 @@ STATE.bootstrap_admin()
 # are thread-affine and single-open per store file); the demo store's schema
 # is ensured lazily on its first dispatched query.
 
-app = FastAPI(title="Loom", version="0.3.0")
+app = FastAPI(title="Loom", version="0.4.0")
 
 
 # -- helpers ---------------------------------------------------------------

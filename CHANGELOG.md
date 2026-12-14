@@ -6,6 +6,26 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added (Fase 6: hosted/team mode)
+
+- Optional hosted mode (`LOOM_REQUIRE_AUTH=1`): PBKDF2 password accounts,
+  Bearer session tokens, per-project Relate stores with membership roles
+  (owner/admin/member), project switcher + login in the web UI.
+- Read-only share links for graph/context, whole-store export/import
+  (zip), and `loom push`/`loom pull` sync (local store stays source of
+  truth; previous copies kept as `.bak` on both sides).
+- GitHub `pull_request` webhook (HMAC-verified) posting Loom impact
+  comments for changed files — dry-run unless `LOOM_GITHUB_COMMENT=1`.
+- Audit log (auth, project/member/share changes, writes, exports,
+  webhooks) with `/api/admin/stats` + `/api/admin/audit`; quotas via
+  `LOOM_MAX_PROJECTS_PER_USER` / `LOOM_MAX_MEMORIES_PER_PROJECT`.
+- Server connections now run on a single worker thread (Relate
+  connections are thread-affine and single-open per store file), which
+  also fixes hosted use under multi-threaded ASGI test clients.
+- Local single-user mode is unchanged when auth is not required.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added (Fase 5: agent-native capture and review)
