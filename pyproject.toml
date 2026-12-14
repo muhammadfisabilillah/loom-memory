@@ -36,7 +36,7 @@ Issues = "https://github.com/muhammadfisabilillah/loom-memory/issues"
 loom = "loom.cli:main"
 
 [project.optional-dependencies]
-dev = ["build", "twine"]
+dev = ["build", "twine", "httpx"]
 local = ["sentence-transformers>=2.2"]
 treesitter = [
     "tree-sitter>=0.22",

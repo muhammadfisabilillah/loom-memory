@@ -13,10 +13,12 @@ import hashlib
 import io
 import json
 import os
+import queue
 import secrets
 import shutil
 import threading
 import zipfile
+from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,15 +43,37 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+class _ConnectionProxy:
+    """Thread-safe handle: every execute() runs on the state's worker thread.
+
+    Relate connections are thread-affine AND a store file allows only one
+    open connection, so a single worker thread owns all connections and
+    other threads submit work through a queue.
+    """
+
+    def __init__(self, state: "ServerState", project_id: str):
+        self._state = state
+        self._pid = project_id
+
+    def execute(self, query, params=None):
+        return self._state._dispatch(self._pid, "execute", (query, params or {}))
+
+    def close(self):  # owned by ServerState; closing via proxy is a no-op
+        return None
+
+
 class ServerState:
     def __init__(self, data_dir: str | Path, demo_store: str | Path | None = None):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.meta_path = self.data_dir / "server.json"
         self._lock = threading.Lock()
-        self._conns: dict[str, object] = {}
+        self._proxies: dict[str, _ConnectionProxy] = {}
         self._conn_locks: dict[str, threading.Lock] = {}
+        self._work_q: queue.Queue = queue.Queue()
         self._meta = self._load()
+        self._worker = threading.Thread(target=self._worker_loop, daemon=True, name="loom-db-worker")
+        self._worker.start()
         demo_path = Path(demo_store) if demo_store else resolve_local_store()
         if DEMO_PROJECT not in self._meta["projects"]:
             self._meta["projects"][DEMO_PROJECT] = {
@@ -240,28 +264,55 @@ class ServerState:
                 return project
         return None
 
-    # -- per-project connections -------------------------------------------
+    # -- per-project connections (single worker thread owns them) ----------
+    def _worker_loop(self) -> None:
+        conns: dict[str, object] = {}
+        while True:
+            project_id, op, payload, future = self._work_q.get()
+            try:
+                if op == "close":
+                    db = conns.pop(project_id, None)
+                    if db is not None:
+                        db.close()
+                    future.set_result(None)
+                    continue
+                db = conns.get(project_id)
+                if db is None:
+                    project = self._meta["projects"][project_id]
+                    store_path = Path(project["store_path"])
+                    store_path.parent.mkdir(parents=True, exist_ok=True)
+                    db = connect(str(store_path))
+                    ensure_schema(db)
+                    conns[project_id] = db
+                query, params = payload
+                future.set_result(list(db.execute(query, params)))
+            except Exception as exc:  # surfaced to the caller thread
+                future.set_exception(exc)
+
+    def _dispatch(self, project_id: str, op: str, payload):
+        future: Future = Future()
+        self._work_q.put((project_id, op, payload, future))
+        return future.result()
+
     def db_for(self, project_id: str, create_meta: dict | None = None):
-        """Return (connection, lock) for a project store, creating it if new."""
+        """Return (connection proxy, lock) for a project store."""
         project = create_meta or self.get_project(project_id)
         if not project:
             raise LookupError(project_id)
+        # During create_project the meta row is not saved yet; the worker
+        # resolves the store path from _meta, so register it in-memory first
+        # (create_project saves right after ensure_schema).
+        if create_meta is not None:
+            self._meta["projects"].setdefault(project_id, create_meta)
         if project_id not in self._conn_locks:
             self._conn_locks[project_id] = threading.Lock()
-        lock = self._conn_locks[project_id]
-        if project_id not in self._conns:
-            store_path = Path(project["store_path"])
-            store_path.parent.mkdir(parents=True, exist_ok=True)
-            self._conns[project_id] = connect(str(store_path))
-        return self._conns[project_id], lock
+        if project_id not in self._proxies:
+            self._proxies[project_id] = _ConnectionProxy(self, project_id)
+        return self._proxies[project_id], self._conn_locks[project_id]
 
     def close_project(self, project_id: str) -> None:
-        db = self._conns.pop(project_id, None)
-        if db is not None:
-            try:
-                db.close()
-            except Exception:
-                pass
+        self._proxies.pop(project_id, None)
+        self._dispatch(project_id, "close", None)
 
     # -- share links ---------------------------------------------------------
     def create_share(self, requester: str, project_id: str, days: int = 7) -> dict:

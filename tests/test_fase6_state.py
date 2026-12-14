@@ -17,7 +17,7 @@ class ServerStateCase(unittest.TestCase):
         self.state.create_user("bob", "bob-password-22")
 
     def tearDown(self):
-        for project_id in list(self.state._conns):
+        for project_id in list(self.state._meta["projects"]):
             self.state.close_project(project_id)
         self._tmp.cleanup()
 
