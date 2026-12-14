@@ -16,6 +16,7 @@ from .hooks import install_hooks
 from .impact import impact_for
 from .report import graph_report
 from .status import get_status
+from .sync import pull_store, push_store, resolve_token
 from .watch import run_watch
 from .ingest_notes import ingest_notes
 from .ingest_repo import ingest_repo
@@ -296,6 +297,16 @@ def _install_hooks(args) -> None:
     print("post-commit and post-checkout will now re-ingest this project (failures never block git)")
 
 
+def _push(args) -> None:
+    result = push_store(connect_path(args.store), args.url, resolve_token(args.token), args.project)
+    print(f"pushed to hosted project {result.get('project')} ({result.get('bytes')} bytes)")
+
+
+def _pull(args) -> None:
+    result = pull_store(args.url, resolve_token(args.token), args.project, connect_path(args.store))
+    print(f"pulled hosted project {result['project']} -> {result['store']} ({result['bytes']} bytes, previous kept as .bak)")
+
+
 def _doctor(args) -> None:
     checks = run_checks(args.store, args.project)
     if args.json:
@@ -442,6 +453,18 @@ def build_parser() -> argparse.ArgumentParser:
     history_cmd.add_argument("--limit", type=int, default=20)
     history_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
     history_cmd.set_defaults(func=_history)
+
+    push = sub.add_parser("push", help="push the local store to a hosted Loom project")
+    push.add_argument("--url", default="http://127.0.0.1:8000")
+    push.add_argument("--token", default=None, help="Bearer token (or env LOOM_TOKEN)")
+    push.add_argument("--project", required=True, help="hosted project id")
+    push.set_defaults(func=_push)
+
+    pull = sub.add_parser("pull", help="pull a hosted project's store down (backs up current)")
+    pull.add_argument("--url", default="http://127.0.0.1:8000")
+    pull.add_argument("--token", default=None, help="Bearer token (or env LOOM_TOKEN)")
+    pull.add_argument("--project", required=True, help="hosted project id")
+    pull.set_defaults(func=_pull)
 
     watch = sub.add_parser("watch", help="watch files and re-ingest on change")
     watch.add_argument("root", nargs="?", default=".")
