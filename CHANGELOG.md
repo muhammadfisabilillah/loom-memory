@@ -8,6 +8,11 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- GitHub webhook deepening: PR and issue text (title, body, review and
+  issue comments when a token is configured) now ingests as pending
+  memories with `capture:github-pr` / `capture:github-issue` provenance
+  and a `source_ref` like `octo/demo#7`, anchored to mentioned or changed
+  files; redelivery dedupes. Disable with `LOOM_GITHUB_INGEST=0`.
 - `loom doctor` update check (opt-in, `LOOM_CHECK_UPDATES=1`): compares the
   running version against PyPI (3s timeout, cached nowhere, silent-by-default
   so offline use is unaffected) and warns with the exact upgrade command.

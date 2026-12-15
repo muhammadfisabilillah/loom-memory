@@ -182,6 +182,47 @@ class HostedApiTest(unittest.TestCase):
                                     headers={"X-GitHub-Event": "pull_request"})
         self.assertEqual(unsigned.status_code, 401)
 
+    def test_github_webhook_ingests_pr_body_as_pending(self):
+        pid, alice, _member = self.make_project()
+        self.client.patch(f"/api/projects/{pid}", headers=auth(alice),
+                          json={"github_repo": "octo/ingest-demo"})
+        src = Path(_TMP.name) / "pingest"
+        src.mkdir(exist_ok=True)
+        (src / "leaf.py").write_text("VALUE = 1\n", encoding="utf-8")
+        db, lock = _APP.STATE.db_for(pid)
+        from loom.ingest_repo import ingest_repo
+        with lock:
+            ingest_repo(db, src, "demo")
+
+        payload = {
+            "action": "opened",
+            "repository": {"full_name": "octo/ingest-demo"},
+            "pull_request": {
+                "number": 11, "title": "Pool connections",
+                "body": "We decided to pool connections in leaf.py because the "
+                        "database is slow under load.",
+                "issue_url": "https://api.github.com/x",
+            },
+            "loom_changed_files": ["leaf.py"],
+        }
+        raw = json.dumps(payload).encode()
+        signature = "sha256=" + hmac.new(b"test-secret", raw, hashlib.sha256).hexdigest()
+        headers = {"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": signature}
+        response = self.client.post("/api/webhooks/github", content=raw, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertGreaterEqual(len(response.json()["ingest"]["stored"]), 1)
+
+        with lock:
+            rows = list(db.execute(
+                "MATCH (m:Memory) WHERE m.review_status = 'pending' "
+                "RETURN m.source AS source, m.source_ref AS ref"))
+        self.assertTrue(any(r["source"] == "capture:github-pr"
+                            and r["ref"] == "octo/ingest-demo#11" for r in rows), rows)
+
+        # Redelivery (e.g. synchronize) dedupes instead of storing twice.
+        again = self.client.post("/api/webhooks/github", content=raw, headers=headers)
+        self.assertEqual(again.json()["ingest"]["stored"], [])
+
     def test_admin_endpoints_require_admin(self):
         _name, token = self.make_user("carol")
         self.assertEqual(self.client.get("/api/admin/stats", headers=auth(token)).status_code, 403)

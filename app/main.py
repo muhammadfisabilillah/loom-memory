@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from loom.context import context_for
+from loom.github_ingest import ingest_issue, ingest_pr
 from loom.impact import impact_for
 from loom.memory import remember as _remember
 from loom.report import graph_report
@@ -534,25 +535,79 @@ def _fetch_pr_files(payload: dict) -> list[str]:
     return []
 
 
+def _github_get_best_effort(url, token) -> object:
+    """GET JSON from the GitHub API; None on any failure (discussion is optional)."""
+    if not url or not token:
+        return None
+    try:
+        request = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {token}",
+                          "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _fetch_discussion_bodies(url, token) -> list[dict]:
+    data = _github_get_best_effort(url, token)
+    if not isinstance(data, list):
+        return []
+    return [item for item in data
+            if isinstance(item, dict) and str(item.get("body") or "").strip()]
+
+
 @app.post("/api/webhooks/github")
 async def github_webhook(request: Request) -> dict:
     body = await request.body()
     if not _verify_github_signature(body, request.headers.get("x-hub-signature-256", "")):
         raise HTTPException(401, "invalid webhook signature")
-    if request.headers.get("x-github-event") != "pull_request":
+    event = request.headers.get("x-github-event", "")
+    if event not in ("pull_request", "issues"):
         return {"ignored": True}
     payload = json.loads(body or b"{}")
     action = (payload.get("action") or "")
-    if action not in ("opened", "reopened", "synchronize"):
-        return {"ignored": True, "action": action}
     repo = (payload.get("repository") or {}).get("full_name", "")
     project = STATE.project_by_github_repo(repo)
     if not project:
         raise HTTPException(404, f"no Loom project registered for repo {repo!r}")
     project_id = project["id"]
     db, lock = _project_db(project_id)
+    ingest_enabled = os.environ.get("LOOM_GITHUB_INGEST", "1") != "0"
+    empty_ingest = {"extracted": 0, "stored": [], "duplicates": 0}
+
+    if event == "issues":
+        if action not in ("opened", "reopened", "edited"):
+            return {"ignored": True, "action": action}
+        ingest_result = empty_ingest
+        if ingest_enabled:
+            token = os.environ.get("LOOM_GITHUB_TOKEN", "")
+            comments = _fetch_discussion_bodies(
+                (payload.get("issue") or {}).get("comments_url"), token)
+            with lock:
+                ingest_result = ingest_issue(db, payload, comments)
+            STATE.audit("github-webhook", "issue.ingest", project_id,
+                        f"{repo}#{payload.get('issue', {}).get('number', '?')}: "
+                        f"stored {len(ingest_result['stored'])} pending")
+        return {"project": project_id, "ingest": ingest_result}
+
+    if action not in ("opened", "reopened", "synchronize"):
+        return {"ignored": True, "action": action}
     files = _fetch_pr_files(payload)
     comment = pr_comment(db, lock, files)
+
+    ingest_result = empty_ingest
+    if ingest_enabled:
+        pr_payload = payload.get("pull_request") or {}
+        token = os.environ.get("LOOM_GITHUB_TOKEN", "")
+        reviews = _fetch_discussion_bodies(
+            (pr_payload.get("url") or "") + "/reviews" if pr_payload.get("url") else None, token)
+        comments = _fetch_discussion_bodies(pr_payload.get("issue_url"), token)
+        with lock:
+            ingest_result = ingest_pr(db, payload, reviews, comments, files)
+        STATE.audit("github-webhook", "pr.ingest", project_id,
+                    f"{repo}#{pr_payload.get('number', '?')}: "
+                    f"stored {len(ingest_result['stored'])} pending")
 
     posted = False
     token = os.environ.get("LOOM_GITHUB_TOKEN", "")
@@ -571,7 +626,8 @@ async def github_webhook(request: Request) -> dict:
         except Exception:
             posted = False
     STATE.audit("github-webhook", "pr.analysis", project_id, f"{repo}#{pr.get('number', '?')}")
-    return {"project": project_id, "files": files, "comment": comment, "posted": posted}
+    return {"project": project_id, "files": files, "comment": comment,
+            "posted": posted, "ingest": ingest_result}
 
 
 # -- admin --------------------------------------------------------------------------------

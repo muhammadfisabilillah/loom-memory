@@ -221,7 +221,10 @@ loom pull --url https://loom.example.com --token $LOOM_TOKEN --project <hosted-p
 
 Optional: `LOOM_GITHUB_WEBHOOK_SECRET` + `LOOM_GITHUB_TOKEN` enable the
 `/api/webhooks/github` PR impact comments (dry-run unless
-`LOOM_GITHUB_COMMENT=1`); `LOOM_MAX_PROJECTS_PER_USER` and
+`LOOM_GITHUB_COMMENT=1`). The same webhook also ingests PR/issue text
+(title, body, reviews, comments) as **pending** memories anchored to the
+changed files — invisible until accepted via `loom review`; disable with
+`LOOM_GITHUB_INGEST=0`. `LOOM_MAX_PROJECTS_PER_USER` and
 `LOOM_MAX_MEMORIES_PER_PROJECT` set quotas. Without `LOOM_REQUIRE_AUTH`
 the server behaves exactly like the local single-user demo.
 
