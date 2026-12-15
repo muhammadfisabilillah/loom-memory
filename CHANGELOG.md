@@ -6,6 +6,16 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
+### Added
+
+- Terminal styling for human-readable CLI output (`ask`, `context`,
+  `search`, `audit`, `doctor`, `history`): bold cyan headers, per-kind
+  colours, dim citations, coloured scores and doctor statuses. Stdlib
+  ANSI only — enabled only on a real TTY, disabled by `--no-color`,
+  `NO_COLOR`, or `TERM=dumb`; `--json` and piped output unchanged.
+
 ## [0.4.2] - 2026-12-15
 
 ### Fixed

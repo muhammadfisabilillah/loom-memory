@@ -18,13 +18,13 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 | Core graph + context query | `loom/context.py`, `loom/schema.py` | ✅ Jalan |
 | Ingest Python (AST) + JS/TS (regex) + notes `.md` | `loom/ingest_repo.py:15`, `loom/ingest_notes.py` | ✅ Jalan |
 | CLI lengkap (`init/setup/ingest/context/search/remember/ui/install-mcp/mcp`) | `loom/cli.py:149` | ✅ Jalan |
-| MCP server 3 tools (`context`, `remember`, `search`) | `loom/mcp_server.py:34` | ✅ Jalan |
-| Web UI + API (sudah deploy) | `app/main.py:49`, `web/` | ✅ Jalan, single-store, tanpa auth |
-| Vector search memory (embedder hashed 128-dim) | `loom/embed.py:29` | ⚠️ Hanya menangkap kosakata bersama, bukan makna |
-| Auto-memory dari sesi agent | — | ❌ Masih manual (`loom/mcp_server.py:48`) |
-| Ingest otomatis/incremental | — | ❌ Full-scan manual (`loom/cli.py:19`) |
-| Bahasa selain Python & JS/TS | `loom/util.py:26` (label saja) | ❌ Belum diparsing |
-| Multi-user / multi-project di web | `app/main.py:28` (1 lock global) | ❌ Belum ada |
+| MCP server 6 tools (`context`, `remember`, `search`, `forget`, `history`, `ask`) + resources/prompts | `loom/mcp_server.py` | ✅ Jalan |
+| Web UI + API (sudah deploy) + hosted mode opt-in (`LOOM_REQUIRE_AUTH=1`: auth, multi-project, membership, share link, push/pull, PR webhook) | `app/main.py`, `loom/serverstate.py` | ✅ Jalan (Fase 6) |
+| Vector search: embedder pluggable (`hash` default offline, `local`, `api`), lintas Memory/Symbol/Note, reranking confidence×recency; benchmark Recall@10 0.929 | `loom/embed.py`, `loom/retrieve.py` | ✅ Jalan (Fase 3) |
+| Auto-memory dari sesi agent | `loom/capture.py` → pending + review queue | ✅ Jalan (Fase 5) |
+| Ingest otomatis/incremental | `loom/watch.py` (prune, rename, git hooks, `loom status`) | ✅ Jalan (Fase 2) |
+| Bahasa selain Python & JS/TS | tree-sitter Go/Rust/Java/JS/TS + `CALLS`/`INHERITS` (`loom/treeparse.py`) | ✅ Jalan (Fase 4) |
+| Onboarding / audit / ingest non-kode | `loom ask`, `loom audit`, ingest `.txt`/`.eml`/`.pdf` | ✅ Jalan (Fase 7 teknis, 0.4.1+) |
 
 ## Target pengguna (urut prioritas)
 
@@ -145,8 +145,43 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 - [x] Onboarding mode: `loom ask "<pertanyaan>"` — jawaban dari graph (bukan LLM), setiap bukti wajib membawa sitasi jalur graph (`seed -[REL]-> target`); pertanyaan tanpa anchor dinyatakan terus terang sebagai VECTOR-only. Juga tool MCP `ask` (`loom/onboarding.py`)
 - [x] Audit keputusan: `loom audit [file|symbol] [--kind ...]` — timeline kronologis (terlama dulu) event memory: dibuat, ditandai kontradiksi, direview (`loom/audit.py`)
 - [x] Ingest sumber non-kode: `.txt` (transkrip meeting/export tiket), `.eml` (export email, Subject jadi judul note), `.pdf` (extra opsional `[pdf]`/pypdf) di samping `.md` (`loom/ingest_notes.py`)
-- [ ] Paket tim berbayar (cloud sync, PR analysis, audit log); lokal tetap gratis
-- [ ] Evaluasi ulang launch marketplace (MCP registry, VS Code Marketplace, Product Hunt)
+- [ ] Paket tim berbayar (cloud sync, PR analysis, audit log); lokal tetap gratis — **evaluasi**, hanya setelah ada pengguna hosted nyata (gate keputusan akhir Fase 6)
+- [ ] Evaluasi ulang launch marketplace (MCP registry, VS Code Marketplace, Product Hunt) — hanya setelah item di atas tervalidasi
+
+**Polish pasca-0.4.0 (di luar checklist fase, sudah dirilis/dikerjakan):**
+
+- [x] `loom doctor` mendeteksi paket asing bernama `loom` yang membayangi CLI (`name-collision`), metadata basi (`package`), dan `loom` di PATH milik environment lain (`loom-command`) — 0.4.1
+- [x] `loom ask` polos membuka prompt interaktif alih-alih dump usage argparse — 0.4.2
+- [x] Styling terminal ANSI untuk output CLI manusia (`ask`/`context`/`search`/`audit`/`doctor`/`history`): hanya di TTY, hormati `NO_COLOR`/`--no-color`, `--json`/pipe tidak berubah — belum rilis
+
+---
+
+## Fase 8 — Ekosistem: integrasi & distribusi (setelah gate Fase 7)
+
+**Tujuan:** Loom muncul di tempat developer sudah bekerja, dan sumber konteksnya boleh dari mana saja — asalkan setiap integrasi **terhubung ke graph** (punya edge ke file/symbol) dan **opt-in** (lokal tetap offline-first, kredensial layanan tidak pernah disimpan di mode lokal).
+
+- [ ] Visibilitas update: cek versi terbaru opt-in di `loom doctor` (PyPI, cache + timeout, senyap saat offline) dengan teks perbaikan `pip install -U loom-context-graph`; guard CI bahwa tag == versi di satu sumber kebenaran (saat ini versi diduplikasi di `pyproject.toml` + `loom/__init__.py`)
+- [ ] Publish ekstensi VS Code ke Marketplace (scaffold Fase 5 sudah ter-compile) + listing MCP registry
+- [ ] GitHub diperdalam: ingest isi PR/issue (deskripsi + review comments) sebagai Note/Memory berprovenance yang ter-link ke file disentuh PR — memperluas webhook Fase 6 yang sekarang hanya komentar dampak; GitHub App dievaluasi terpisah, bukan default
+- [ ] GitLab parity: webhook MR untuk komentar dampak seperti GitHub
+- [ ] Adapter tiket read-only (Jira/Linear): export/API → Note tiket dengan relasi tiket ↔ PR ↔ commit ↔ file; transkrip Slack/Teams masuk lewat jalur `.txt` yang sudah ada
+- [ ] Notifikasi hosted saja (opt-in): digest review pending, graph basi, PR berdampak besar via email/Slack webhook. IMAP live di mode lokal sengaja **tidak** — ingest `.eml` hasil export sudah cukup
+- [ ] Hook sesi agent native per-client (sisa Fase 5): capture transkrip otomatis dari OpenCode/Claude tanpa user menyuruh
+- [ ] Aset launch publik: GIF demo 60 detik + video (sisa Fase 1)
+
+**Definition of done:** developer bisa memasang Loom dari marketplace/registry, melihat notifikasi update tanpa membuka PyPI manual, dan konteks PR+tiket dari GitHub/GitLab muncul di `loom ask` dengan sitasi jalur graph — semua dalam mode hosted/opt-in; mode lokal tidak berubah perilakunya.
+
+---
+
+## Fase 9 — Monetisasi (kondisional, hanya bila gate Fase 7 terpenuhi)
+
+**Tujuan:** mengubah evaluasi Fase 7 menjadi produk, **hanya bila** ada pengguna hosted nyata yang mau membayarnya. Bila gate tidak terpenuhi, fase ini tidak dikerjakan — tidak ada jadwal paksa.
+
+- [ ] Paket tim berbayar: cloud sync, PR analysis, audit log sebagai tier berbayar; Loom lokal tetap gratis dan open-source selamanya
+- [ ] Hosted terkelola opsional (self-host tetap didukung penuh, Fase 6)
+- [ ] Harga/kuota berbasis data pakai nyata dari mode hosted (bukan asumsi)
+
+**Definition of done:** ada pelanggan tim pertama yang membayar untuk fitur hosted, dan mode lokal gratis tidak dikurangi sedikit pun untuk memaksanya.
 
 ---
 
@@ -160,9 +195,11 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 | Mgg 11–14 | Kedalaman | Tree-sitter Go/Rust/Java, `CALLS`, `--impact` |
 | Mgg 15–18 | Agent-native | Memory otomatis lintas agent/sesi |
 | Mgg 19–24 | Produk tim | Multi-user cloud + PR analysis |
-| Setelahnya | Vertikal | Onboarding/audit, monetisasi |
+| Setelahnya | Vertikal (Fase 7 teknis) | `loom ask` onboarding, `loom audit`, ingest non-kode — ✅ 0.4.1 |
+| Berikutnya | Ekosistem (Fase 8) | Update-check, VS Code/MCP marketplace, GitHub/GitLab/tiket, notifikasi hosted |
+| Kondisional | Monetisasi (Fase 9) | Tier tim berbayar — hanya bila ada pengguna hosted nyata |
 
-Kalau pengerjaan paruh waktu, kalikan semua durasi ±2–3×. Urutan fase jangan dibalik: distribusi → freshness → kualitas → kedalaman → otomatisasi → tim.
+Kalau pengerjaan paruh waktu, kalikan semua durasi ±2–3×. Urutan fase jangan dibalik: distribusi → freshness → kualitas → kedalaman → otomatisasi → tim → vertikal → ekosistem.
 
 ## Sengaja TIDAK dikerjakan dulu
 

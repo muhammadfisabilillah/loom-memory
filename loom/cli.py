@@ -28,6 +28,7 @@ from .review import forget_memory, list_memories, memory_history, set_review_sta
 from .retrieve import hybrid_context, search_all, search_memories
 from .schema import ensure_schema
 from .store import STORE_ENV, init_store
+from .termstyle import Styler
 
 
 def _ingest(args) -> None:
@@ -81,6 +82,7 @@ def _remember(args) -> None:
 
 
 def _context(args) -> None:
+    sty = Styler.from_args(args)
     db = connect(args.store)
     if getattr(args, "impact", False):
         result = impact_for(db, args.key)
@@ -90,7 +92,7 @@ def _context(args) -> None:
         if not result["found"]:
             print(f"no file found for {args.key!r}")
             return
-        print(f"impact of {result['seed']}: {len(result['affected'])} dependent file(s)")
+        print(sty.header(f"impact of {result['seed']}: {len(result['affected'])} dependent file(s)"))
         for row in result["affected"]:
             print(f"  depth {row['depth']}  {row['path']}  (via {row['via']})")
         return
@@ -104,16 +106,17 @@ def _context(args) -> None:
     if not rows:
         print(f"no context found for {args.key!r}")
         return
-    print(f"context for {args.key}:")
+    print(sty.header(f"context for {args.key}:"))
     for row in rows:
         label = str(row["label"]).replace("\n", " ")
         if len(label) > 90:
             label = label[:87] + "..."
         via = " > ".join(row["via"]) if row.get("via") else ""
-        print(f"  {row.get('score', 0):.2f}  {row['kind']:<8} {label}  [{via}]")
+        print(f"  {sty.score(row.get('score') or 0)}  {sty.kind(str(row['kind']))} {label}  {sty.dim(f'[{via}]')}")
 
 
 def _search(args) -> None:
+    sty = Styler.from_args(args)
     db = connect(args.store)
     ensure_schema(db)
     if args.all:
@@ -124,12 +127,12 @@ def _search(args) -> None:
         if not rows:
             print(f"nothing similar to {args.query!r}")
             return
-        print(f"memories, symbols and notes similar to {args.query!r}:")
+        print(sty.header(f"memories, symbols and notes similar to {args.query!r}:"))
         for row in rows:
             label = str(row.get("label") or row.get("text") or "").replace("\n", " ")
             if len(label) > 90:
                 label = label[:87] + "..."
-            print(f"  {row['score']:.4f}  [{row['kind']}] {label}")
+            print(f"  {sty.score(row['score'], 4)}  {sty.kind(str(row['kind']))} {label}")
         return
     rows = search_memories(db, args.query, args.limit)
     if args.json:
@@ -138,12 +141,12 @@ def _search(args) -> None:
     if not rows:
         print(f"no memories similar to {args.query!r}")
         return
-    print(f"memories similar to {args.query!r}:")
+    print(sty.header(f"memories similar to {args.query!r}:"))
     for row in rows:
         label = str(row["text"]).replace("\n", " ")
         if len(label) > 90:
             label = label[:87] + "..."
-        print(f"  {row['score']:.4f}  {label}")
+        print(f"  {sty.score(row['score'], 4)}  {label}")
 
 
 def _capture(args) -> None:
@@ -224,11 +227,14 @@ def _history(args) -> None:
     if not rows:
         print("no memories found")
         return
+    sty = Styler.from_args(args)
+    paint = {"approved": sty.good, "pending": sty.warn, "rejected": sty.bad, "forgotten": sty.dim}
     for row in rows:
-        print(f"{row['created_at']}  [{row['review_status']}] {row['text'][:110]}")
+        status = paint.get(row["review_status"], sty.bold)(f"[{row['review_status']}]")
+        print(f"{sty.dim(str(row['created_at']))}  {status} {row['text'][:110]}")
 
 
-def _resolve_question(question: str | None) -> str:
+def _resolve_question(question: str | None, styler: Styler | None = None) -> str:
     """Bare `loom ask` should prompt, not dump argparse usage.
 
     Explicit question wins; otherwise read one line from stdin (interactive
@@ -237,8 +243,9 @@ def _resolve_question(question: str | None) -> str:
     """
     if question:
         return question
+    prompt = styler.header("question:") + " " if styler is not None else "question: "
     try:
-        entered = (input("question: ") if sys.stdin.isatty() else sys.stdin.readline()).strip()
+        entered = (input(prompt) if sys.stdin.isatty() else sys.stdin.readline()).strip()
     except EOFError:  # prompt stdin already at EOF (e.g. /dev/null under a pty)
         entered = ""
     if entered:
@@ -249,7 +256,8 @@ def _resolve_question(question: str | None) -> str:
 
 
 def _ask(args) -> None:
-    question = _resolve_question(getattr(args, "question", None))
+    sty = Styler.from_args(args)
+    question = _resolve_question(getattr(args, "question", None), sty)
     db = connect(args.store)
     try:
         ensure_schema(db)
@@ -259,21 +267,21 @@ def _ask(args) -> None:
     if args.json:
         print(json.dumps(result, indent=2, default=str))
         return
-    print(f"question: {result['question']}")
+    print(f"{sty.header('question:')} {result['question']}")
     if result["anchors"]:
-        print(f"grounded in graph via: {', '.join(result['anchors'])}")
+        print(f"{sty.good('grounded in graph via:')} {', '.join(result['anchors'])}")
     else:
-        print("no graph anchor in the question — semantic matches only (weaker citations)")
+        print(sty.warn("no graph anchor in the question — semantic matches only (weaker citations)"))
     if not result["evidence"]:
-        print("no evidence found in the graph for this question")
+        print(sty.dim("no evidence found in the graph for this question"))
         return
     for i, item in enumerate(result["evidence"], start=1):
         label = str(item.get("label") or item["key"]).replace("\n", " ")
         if len(label) > 90:
             label = label[:87] + "..."
-        print(f"{i}. [{item['kind']}] {label}")
+        print(f"{sty.dim(f'{i}.')} {sty.kind(str(item['kind']))} {label}")
         for citation in item["citations"]:
-            print(f"   cited: {citation}")
+            print(f"   {sty.dim('cited:')} {sty.dim(citation)}")
 
 
 def _audit(args) -> None:
@@ -288,12 +296,15 @@ def _audit(args) -> None:
     if not rows:
         print("no decision events found")
         return
+    sty = Styler.from_args(args)
+    paint = {"created": sty.good, "reviewed": sty.warn, "contradiction": sty.bad}
     for row in rows:
         text = str(row.get("text") or "").replace("\n", " ")
         if len(text) > 100:
             text = text[:97] + "..."
-        kind = f"[{row['kind']}] " if row.get("kind") else ""
-        print(f"{row.get('at')}  {row['event']:<12} {kind}{text}")
+        kind = sty.dim(f"[{row['kind']}] ") if row.get("kind") else ""
+        event = paint.get(row["event"], sty.bold)(f"{row['event']:<12}")
+        print(f"{sty.dim(str(row.get('at')))}  {event} {kind}{text}")
 
 
 def _report(args) -> None:
@@ -378,17 +389,21 @@ def _pull(args) -> None:
 
 
 def _doctor(args) -> None:
+    sty = Styler.from_args(args)
     checks = run_checks(args.store, args.project)
     if args.json:
         print(json.dumps([check.as_dict() for check in checks], indent=2))
     else:
+        paint = {"ok": sty.good, "warn": sty.warn, "fail": sty.bad}
         for check in checks:
-            print(f"[{check.status:<4}] {check.name}: {check.detail}")
+            status = paint.get(check.status, sty.bold)(f"[{check.status:<4}]")
+            print(f"{status} {sty.bold(check.name)}: {check.detail}")
             if check.fix:
-                print(f"       fix: {check.fix}")
+                print(f"       {sty.warn('fix:')} {sty.dim(check.fix)}")
         failed = sum(1 for check in checks if check.status == "fail")
         warned = sum(1 for check in checks if check.status == "warn")
-        print(f"\n{len(checks)} checks, {failed} failed, {warned} warnings")
+        failed_text = sty.bad(f"{failed} failed") if failed else f"{failed} failed"
+        print(f"\n{len(checks)} checks, {failed_text}, {warned} warnings")
     if has_failures(checks):
         raise SystemExit(1)
 
@@ -445,6 +460,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="loom", description="Connected context for coding agents.")
     parser.add_argument("--store", default=None, help="Relate store path (default: data/loom.rl)")
     parser.add_argument("--version", action="version", version=f"loom {__version__}")
+    parser.add_argument("--no-color", action="store_true", help="disable ANSI colors in terminal output")
     sub = parser.add_subparsers(dest="command", required=True)
 
     doctor = sub.add_parser("doctor", help="check Python, dependencies, store, and MCP registration")
