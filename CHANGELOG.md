@@ -6,6 +6,14 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
+### Fixed
+
+- Bare `loom ask` no longer dumps argparse usage: the question is now
+  optional — on a terminal it prompts (`question: ...`), a piped line is
+  used as the question, and empty input exits 2 with a one-line example.
+
 ## [0.4.1] - 2026-12-15
 
 ### Added (Fase 7 partial: onboarding, audit, non-code ingest)

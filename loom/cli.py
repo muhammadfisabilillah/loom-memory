@@ -228,11 +228,32 @@ def _history(args) -> None:
         print(f"{row['created_at']}  [{row['review_status']}] {row['text'][:110]}")
 
 
+def _resolve_question(question: str | None) -> str:
+    """Bare `loom ask` should prompt, not dump argparse usage.
+
+    Explicit question wins; otherwise read one line from stdin (interactive
+    prompt on a TTY, piped line in scripts). Empty input is a friendly
+    usage error, exit 2 like argparse.
+    """
+    if question:
+        return question
+    try:
+        entered = (input("question: ") if sys.stdin.isatty() else sys.stdin.readline()).strip()
+    except EOFError:  # prompt stdin already at EOF (e.g. /dev/null under a pty)
+        entered = ""
+    if entered:
+        return entered
+    print('error: a question is required, e.g.: loom ask "What is connected to loom/db.py?"',
+          file=sys.stderr)
+    raise SystemExit(2)
+
+
 def _ask(args) -> None:
+    question = _resolve_question(getattr(args, "question", None))
     db = connect(args.store)
     try:
         ensure_schema(db)
-        result = ask_question(db, args.question, limit=args.limit, depth=args.depth)
+        result = ask_question(db, question, limit=args.limit, depth=args.depth)
     finally:
         db.close()
     if args.json:
@@ -504,7 +525,8 @@ def build_parser() -> argparse.ArgumentParser:
     history_cmd.set_defaults(func=_history)
 
     ask_cmd = sub.add_parser("ask", help="ask the codebase (onboarding): cited graph evidence, no LLM")
-    ask_cmd.add_argument("question", help="free-text question naming a file/symbol if you can")
+    ask_cmd.add_argument("question", nargs="?", default=None,
+                         help="free-text question naming a file/symbol if you can (omit to be prompted)")
     ask_cmd.add_argument("--limit", type=int, default=10)
     ask_cmd.add_argument("--depth", type=int, default=3)
     ask_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
