@@ -8,8 +8,10 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .audit import decision_timeline
 from .context import context_for
 from .db import connect, connect_path
+from .onboarding import ask as ask_question
 from .doctor import has_failures, run_checks
 from .capture import capture_commits, capture_text
 from .hooks import install_hooks
@@ -224,6 +226,53 @@ def _history(args) -> None:
         return
     for row in rows:
         print(f"{row['created_at']}  [{row['review_status']}] {row['text'][:110]}")
+
+
+def _ask(args) -> None:
+    db = connect(args.store)
+    try:
+        ensure_schema(db)
+        result = ask_question(db, args.question, limit=args.limit, depth=args.depth)
+    finally:
+        db.close()
+    if args.json:
+        print(json.dumps(result, indent=2, default=str))
+        return
+    print(f"question: {result['question']}")
+    if result["anchors"]:
+        print(f"grounded in graph via: {', '.join(result['anchors'])}")
+    else:
+        print("no graph anchor in the question — semantic matches only (weaker citations)")
+    if not result["evidence"]:
+        print("no evidence found in the graph for this question")
+        return
+    for i, item in enumerate(result["evidence"], start=1):
+        label = str(item.get("label") or item["key"]).replace("\n", " ")
+        if len(label) > 90:
+            label = label[:87] + "..."
+        print(f"{i}. [{item['kind']}] {label}")
+        for citation in item["citations"]:
+            print(f"   cited: {citation}")
+
+
+def _audit(args) -> None:
+    db = connect(args.store)
+    try:
+        rows = decision_timeline(db, args.key or None, args.kind or None, args.limit)
+    finally:
+        db.close()
+    if args.json:
+        print(json.dumps(rows, indent=2, default=str))
+        return
+    if not rows:
+        print("no decision events found")
+        return
+    for row in rows:
+        text = str(row.get("text") or "").replace("\n", " ")
+        if len(text) > 100:
+            text = text[:97] + "..."
+        kind = f"[{row['kind']}] " if row.get("kind") else ""
+        print(f"{row.get('at')}  {row['event']:<12} {kind}{text}")
 
 
 def _report(args) -> None:
@@ -453,6 +502,20 @@ def build_parser() -> argparse.ArgumentParser:
     history_cmd.add_argument("--limit", type=int, default=20)
     history_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
     history_cmd.set_defaults(func=_history)
+
+    ask_cmd = sub.add_parser("ask", help="ask the codebase (onboarding): cited graph evidence, no LLM")
+    ask_cmd.add_argument("question", help="free-text question naming a file/symbol if you can")
+    ask_cmd.add_argument("--limit", type=int, default=10)
+    ask_cmd.add_argument("--depth", type=int, default=3)
+    ask_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    ask_cmd.set_defaults(func=_ask)
+
+    audit_cmd = sub.add_parser("audit", help="decision timeline per file/symbol (oldest first)")
+    audit_cmd.add_argument("key", nargs="?", default="", help="filter: memories about this file/symbol/topic")
+    audit_cmd.add_argument("--kind", default=None, help="filter by memory kind (decision/constraint/fact)")
+    audit_cmd.add_argument("--limit", type=int, default=200)
+    audit_cmd.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    audit_cmd.set_defaults(func=_audit)
 
     push = sub.add_parser("push", help="push the local store to a hosted Loom project")
     push.add_argument("--url", default="http://127.0.0.1:8000")

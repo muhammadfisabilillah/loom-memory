@@ -46,6 +46,9 @@ treesitter = [
     "tree-sitter-javascript",
     "tree-sitter-typescript",
 ]
+pdf = [
+    "pypdf>=5",
+]
 
 [tool.setuptools]
 packages = ["loom", "app"]

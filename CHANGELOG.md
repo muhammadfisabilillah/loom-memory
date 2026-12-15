@@ -6,6 +6,23 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Fase 7 partial: onboarding, audit, non-code ingest)
+
+- `loom ask "<question>"` onboarding mode: answers a free-text codebase
+  question with evidence where every item carries a citation — the graph
+  path it was reached by, or a VECTOR marker for semantic-only hits.
+  Unanchored questions say so instead of pretending to be grounded.
+  No LLM is involved; Loom stays the context provider. Also exposed as
+  the sixth MCP tool, `ask`.
+- `loom audit [file|symbol] [--kind decision|constraint|fact]`:
+  chronological (oldest-first) timeline of memory events — created,
+  contradiction-flagged, reviewed — for compliance-style questions.
+- Non-code ingest: `.txt` (transcripts/ticket exports), `.eml` (email
+  exports, Subject becomes the note title), and `.pdf` (new optional
+  `[pdf]` extra, `pypdf`) now ingest as `Note` nodes alongside markdown,
+  with the same LINKS_TO/MENTIONS linking and delete-pruning. PDFs are
+  skipped (and counted) when the extra is not installed.
+
 ### Fixed
 
 - `loom doctor` now detects a broken install caused by the unrelated PyPI

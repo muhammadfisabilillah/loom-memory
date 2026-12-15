@@ -1,9 +1,18 @@
-"""Ingest markdown notes into the Loom graph."""
+"""Ingest non-code notes into the Loom graph.
+
+Fase 1-6: markdown only. Fase 7 adds the formats decisions actually
+arrive in: plain-text transcripts/ticket exports (`.txt`), email
+exports (`.eml`, stdlib parser), and PDFs (optional `pypdf` extra,
+`pip install loom-context-graph[pdf]`). All become `Note` nodes with
+the same LINKS_TO/MENTIONS linking as markdown.
+"""
 
 from __future__ import annotations
 
 import argparse
 import re
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 
 from .db import connect
@@ -14,6 +23,7 @@ from .util import SKIP_DIRS, node_id, relative_path
 WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
 HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 MAX_TEXT = 20_000
+NOTE_SUFFIXES = {".md", ".txt", ".eml", ".pdf"}
 
 
 def _note_title(text: str, path: Path) -> str:
@@ -21,8 +31,55 @@ def _note_title(text: str, path: Path) -> str:
     return match.group(1).strip() if match else path.stem
 
 
+def _read_eml(path: Path) -> tuple[str, str]:
+    """(subject, plain-text body) from an .eml export."""
+    msg = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+    subject = str(msg.get("Subject") or path.stem).strip()
+    body = ""
+    try:
+        if msg.is_multipart():
+            part = msg.get_body(preferencelist=("plain",))
+            body = part.get_content() if part else ""
+        else:
+            body = msg.get_content()
+    except Exception:
+        payload = msg.get_payload(decode=True) if not msg.is_multipart() else None
+        body = payload.decode("utf-8", errors="replace") if payload else ""
+    return subject or path.stem, str(body or "")
+
+
+def _read_pdf(path: Path) -> tuple[str, str] | None:
+    """(first-line title, text) via pypdf; None when unavailable/unreadable."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return None
+    try:
+        pages = [(page.extract_text() or "") for page in PdfReader(str(path)).pages]
+    except Exception:
+        return None
+    text = "\n".join(pages).strip()
+    if not text:
+        return None
+    first = next((line.strip() for line in text.splitlines() if line.strip()), path.stem)
+    return first[:120], text
+
+
+def _read_note(path: Path) -> tuple[str, str] | None:
+    """(title, text) for a supported note file; None = skip this file."""
+    suffix = path.suffix.lower()
+    if suffix == ".eml":
+        return _read_eml(path)
+    if suffix == ".pdf":
+        return _read_pdf(path)
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    return _note_title(text, path), text
+
+
 def _iter_notes(root: Path):
-    for path in sorted(root.rglob("*.md")):
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in NOTE_SUFFIXES:
+            continue
         if any(part in SKIP_DIRS for part in path.relative_to(root).parts):
             continue
         yield path
@@ -42,15 +99,20 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None,
     """
     root = Path(root).resolve()
     project_name = project_name or root.name
-    stats = {"notes": 0, "links": 0, "mentions": 0, "unresolved": 0, "pruned": 0}
+    stats = {"notes": 0, "links": 0, "mentions": 0, "unresolved": 0, "pruned": 0, "skipped": 0}
 
     db.execute("MERGE (p:Project {name: $name})", {"name": project_name})
 
     notes: dict[str, tuple[str, str]] = {}
+    skipped: set[str] = set()
     for path in _iter_notes(root):
         rel = relative_path(path, root)
-        text = path.read_text(encoding="utf-8-sig", errors="replace")[:MAX_TEXT]
-        title = _note_title(text, path)
+        read = _read_note(path)
+        if read is None:  # e.g. PDF without the [pdf] extra — kept out of prune too
+            skipped.add(rel)
+            stats["skipped"] += 1
+            continue
+        title, text = read[0], read[1][:MAX_TEXT]
         notes[rel] = (title, text)
         vector = embed_text(text[:4000])
         db.execute(
@@ -72,7 +134,7 @@ def ingest_notes(db, root: str | Path = ".", project_name: str | None = None,
 
     if prune:
         stored = {row["path"] for row in db.execute("MATCH (n:Note) RETURN n.path AS path")}
-        for rel in stored - set(notes):
+        for rel in stored - set(notes) - skipped:
             db.execute("MATCH (n:Note {path: $path}) DETACH DELETE n", {"path": rel})
             stats["pruned"] += 1
 

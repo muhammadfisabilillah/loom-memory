@@ -84,6 +84,8 @@ loom capture session-transcript.txt   # extract pending memories from an agent t
 loom capture --commits 20             # ...or from recent commit messages
 loom review --accept all              # trust pending captures (hidden from agents until then)
 loom forget <memory-id>           # append-only forget (history kept, retrieval stops seeing it)
+loom ask "how does src/main.py use src/db.py?"  # onboarding: cited graph evidence, no LLM
+loom audit src/db.py              # decision timeline for a file/symbol (oldest first)
 loom history loom/db.py           # all memories about a file, any status
 ```
 
@@ -225,7 +227,7 @@ the server behaves exactly like the local single-user demo.
 
 ## How it works
 
-1. **Ingest** (`loom ingest`) walks the repo and merges `Project`, `File`, and `Symbol` nodes, resolving Python imports with the `ast` module into `IMPORTS` edges. It then reads every markdown note into `Note` nodes, turning wikilinks into `LINKS_TO` and code paths into `MENTIONS`.
+1. **Ingest** (`loom ingest`) walks the repo and merges `Project`, `File`, and `Symbol` nodes, resolving Python imports with the `ast` module into `IMPORTS` edges. It then reads every note — markdown, plain-text transcripts/ticket exports (`.txt`), email exports (`.eml`), and PDFs (optional `pip install loom-context-graph[pdf]`) — into `Note` nodes, turning wikilinks into `LINKS_TO` and code paths into `MENTIONS`.
 2. **Remember** (`loom remember`) writes a `Memory` node with a 128-dimension embedding and links it to the files, symbols, or topics it is about.
 3. **Query** (`loom context`) traverses outward from a seed node with a bounded depth and ranks every neighbour by its shortest relationship path, so each hit comes with a distance and a reason rather than a bare similarity score.
 4. **Fuse** (`--query`) merges the graph neighbours with vector-ranked memories into one ranked list.

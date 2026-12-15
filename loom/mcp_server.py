@@ -5,6 +5,7 @@ Run it over stdio with `python -m loom mcp`. Tools:
 - `context`   - graph context for a file/symbol, optionally hybrid with a query
 - `remember`  - store a memory and attach it to code, notes, or topics
 - `search`    - vector search over memories
+- `ask`       - onboarding: answer a codebase question with graph citations
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from .context import context_for as _context_for
 from .db import connect
 from .impact import impact_for
 from .memory import remember as _remember
+from .onboarding import ask as _ask
 from .retrieve import _memory_meta, hybrid_context, search_all, search_memories as _search_memories
 from .review import forget_memory, list_memories, memory_history
 
@@ -121,6 +123,18 @@ async def context(key: str, query: str = "", depth: int = 3, limit: int = 40, im
                 or meta.get(r["key"], {}).get("review_status", "approved") == "approved"
             ]
     return json.dumps(rows, indent=2, default=str)
+
+
+@mcp.tool()
+async def ask(question: str, limit: int = 10, depth: int = 3) -> str:
+    """Onboarding: answer a free-text codebase question with cited evidence.
+
+    Every evidence item carries citations — the graph path it was reached
+    by (for graph-grounded hits) or a VECTOR marker (semantic-only hits).
+    `grounded` is true when at least one item is graph-cited. No LLM is
+    involved; this returns evidence for the caller to reason over.
+    """
+    return json.dumps(_ask(db(), question, limit=limit, depth=depth), indent=2, default=str)
 
 
 @mcp.tool()

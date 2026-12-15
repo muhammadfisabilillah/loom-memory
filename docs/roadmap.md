@@ -142,9 +142,9 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 ## Fase 7 — Vertikal & monetisasi (setelah Fase 6 tervalidasi)
 
-- [ ] Onboarding mode: "tanya codebase" untuk dev baru, jawaban wajib menyertakan jalur graph sebagai sitasi
-- [ ] Audit keputusan: timeline `Memory` per file/symbol untuk kebutuhan compliance
-- [ ] Ingest sumber non-kode: PDF, transkrip meeting, tiket (sekarang hanya `.md`, `loom/ingest_notes.py`)
+- [x] Onboarding mode: `loom ask "<pertanyaan>"` — jawaban dari graph (bukan LLM), setiap bukti wajib membawa sitasi jalur graph (`seed -[REL]-> target`); pertanyaan tanpa anchor dinyatakan terus terang sebagai VECTOR-only. Juga tool MCP `ask` (`loom/onboarding.py`)
+- [x] Audit keputusan: `loom audit [file|symbol] [--kind ...]` — timeline kronologis (terlama dulu) event memory: dibuat, ditandai kontradiksi, direview (`loom/audit.py`)
+- [x] Ingest sumber non-kode: `.txt` (transkrip meeting/export tiket), `.eml` (export email, Subject jadi judul note), `.pdf` (extra opsional `[pdf]`/pypdf) di samping `.md` (`loom/ingest_notes.py`)
 - [ ] Paket tim berbayar (cloud sync, PR analysis, audit log); lokal tetap gratis
 - [ ] Evaluasi ulang launch marketplace (MCP registry, VS Code Marketplace, Product Hunt)
 
