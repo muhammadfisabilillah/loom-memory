@@ -6,6 +6,8 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
 ### Added (Fase 7 partial: onboarding, audit, non-code ingest)
 
 - `loom ask "<question>"` onboarding mode: answers a free-text codebase
