@@ -2,7 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from loom.doctor import _dependencies_check, _python_check, has_failures, run_checks
+from loom import __version__
+from loom.doctor import (
+    _command_check,
+    _dependencies_check,
+    _package_checks,
+    _python_check,
+    has_failures,
+    run_checks,
+)
 
 
 class PythonCheckTest(unittest.TestCase):
@@ -25,6 +33,49 @@ class DependenciesCheckTest(unittest.TestCase):
         self.assertEqual(check.status, "fail")
         self.assertIn("relate", check.detail)
         self.assertIn("pip install", check.fix)
+
+
+class PackageChecksTest(unittest.TestCase):
+    def test_matching_dist_is_ok(self):
+        checks = _package_checks(dist_version=__version__, foreign_version=None)
+        by_name = {c.name: c for c in checks}
+        self.assertEqual(by_name["package"].status, "ok")
+        self.assertNotIn("name-collision", by_name)
+
+    def test_stale_dist_metadata_warns_with_fix(self):
+        checks = _package_checks(dist_version="0.1.0", foreign_version=None)
+        by_name = {c.name: c for c in checks}
+        self.assertEqual(by_name["package"].status, "warn")
+        self.assertIn("--force-reinstall", by_name["package"].fix)
+
+    def test_missing_dist_warns_with_fix(self):
+        checks = _package_checks(dist_version=None, foreign_version=None)
+        by_name = {c.name: c for c in checks}
+        self.assertEqual(by_name["package"].status, "warn")
+        self.assertIn("pip install", by_name["package"].fix)
+
+    def test_foreign_loom_package_fails_with_uninstall_fix(self):
+        # The unrelated PyPI project named "loom" shadows this CLI:
+        # `loom --version` then fails with "arguments are required: command".
+        checks = _package_checks(dist_version=__version__, foreign_version="0.0.18")
+        by_name = {c.name: c for c in checks}
+        self.assertEqual(by_name["name-collision"].status, "fail")
+        self.assertIn("pip uninstall loom", by_name["name-collision"].fix)
+        self.assertTrue(has_failures(checks))
+
+
+class CommandCheckTest(unittest.TestCase):
+    def test_missing_command_warns(self):
+        self.assertEqual(_command_check(None).status, "warn")
+
+    def test_command_in_expected_dir_is_ok(self):
+        check = _command_check(r"C:\venv\Scripts\loom.exe", expected_dirs=[r"C:\venv\Scripts"])
+        self.assertEqual(check.status, "ok")
+
+    def test_command_elsewhere_warns_about_shadowing(self):
+        check = _command_check(r"C:\other\Scripts\loom.exe", expected_dirs=[r"C:\venv\Scripts"])
+        self.assertEqual(check.status, "warn")
+        self.assertIn("where loom", check.fix)
 
 
 class RunChecksTest(unittest.TestCase):

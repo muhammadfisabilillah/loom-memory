@@ -6,6 +6,16 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `loom doctor` now detects a broken install caused by the unrelated PyPI
+  package also named `loom`: new `name-collision` check (fail, with the
+  `pip uninstall loom` fix), a `package` check for stale/missing
+  `loom-context-graph` metadata vs the running code version, and a
+  `loom-command` check that the `loom` on PATH belongs to this environment.
+  Previously a shadowed `loom` binary made `loom --version` fail with
+  "the following arguments are required: command" with no diagnostic.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added (Fase 6: hosted/team mode)

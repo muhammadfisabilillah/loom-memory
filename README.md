@@ -247,6 +247,33 @@ docs/               Architecture, blueprint, demo script
 data/               The persistent Relate store (demo)
 ```
 
+## Troubleshooting
+
+### `loom --version` fails with "the following arguments are required: command"
+
+That error means the `loom` on your PATH is **not** this package. An unrelated
+PyPI project literally named `loom` (a Fabric/Puppet deployment tool, version
+0.0.x) ships its own `loom` command and top-level `loom` package, and the two
+installs cannot coexist in one Python — the foreign script wins the PATH and
+the packages overwrite each other's files. `loom doctor` reports this as a
+failing `name-collision` check when it can run. Fix:
+
+```bash
+python -m pip uninstall loom                              # the unrelated package
+python -m pip install --force-reinstall loom-context-graph
+loom --version                                            # expect: loom 0.4.0
+```
+
+On Windows, `where loom` should list the `Scripts` directory of the Python
+you installed into first (`which loom` on POSIX). Working in a virtualenv?
+Activate it first — its `loom` takes precedence over any global one:
+`.venv\Scripts\Activate.ps1` (Windows) or `source .venv/bin/activate`.
+
+Stale leftovers of older installs (e.g. a distribution still named
+`loom-context` from before the rename to `loom-context-graph`) cause the
+same symptoms; `loom doctor` flags the version/metadata mismatch, and the
+`--force-reinstall` above clears it.
+
 ## License
 
 MIT

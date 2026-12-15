@@ -7,18 +7,32 @@ to MCP client configs; it only reads them.
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
+import os
 import shutil
+import site
 import sys
+import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import __version__
 from .mcp_install import SERVER_NAME, known_clients
 from .store import resolve_store
 
 MIN_PYTHON = (3, 11)
 REQUIRED_MODULES = ("relate", "fastapi", "mcp")
+DIST_NAME = "loom-context-graph"
+# An unrelated PyPI project also named "loom" (a Fabric/Puppet deployment
+# tool) ships its own `loom` console script and top-level `loom` package.
+# Both installs cannot coexist in one Python: the foreign script shadows
+# this CLI (e.g. `loom --version` fails with "arguments are required:
+# command") and the packages overwrite each other's files.
+FOREIGN_DIST_NAME = "loom"
+
+_UNSET = object()
 
 
 @dataclass(frozen=True)
@@ -39,6 +53,79 @@ def _python_check(version_info: tuple[int, ...] = sys.version_info[:2]) -> Check
     return Check(
         "python", "fail", f"Python {version} is too old",
         fix=f"install Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ and re-run: pip install loom-context-graph",
+    )
+
+
+def _dist_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def _package_checks(dist_version=_UNSET, foreign_version=_UNSET, code_version: str | None = None) -> list[Check]:
+    """Check the installed distribution matches this code, and that the
+    unrelated PyPI package named `loom` is not installed alongside."""
+    if dist_version is _UNSET:
+        dist_version = _dist_version(DIST_NAME)
+    if foreign_version is _UNSET:
+        foreign_version = _dist_version(FOREIGN_DIST_NAME)
+    code_version = __version__ if code_version is None else code_version
+
+    checks: list[Check] = []
+    if dist_version is None:
+        checks.append(Check(
+            "package", "warn",
+            f"{DIST_NAME} is not installed in this Python (running from a source checkout?)",
+            fix="pip install loom-context-graph   # or: pip install -e .",
+        ))
+    elif dist_version != code_version:
+        checks.append(Check(
+            "package", "warn",
+            f"installed {DIST_NAME} {dist_version} != loom {code_version} (stale metadata or mixed install)",
+            fix="pip install --force-reinstall loom-context-graph   # or: pip install -e .",
+        ))
+    else:
+        checks.append(Check("package", "ok", f"loom-context-graph {dist_version}"))
+
+    if foreign_version is not None:
+        checks.append(Check(
+            "name-collision", "fail",
+            f"unrelated PyPI package 'loom' {foreign_version} is also installed — it ships its own "
+            "'loom' command and top-level 'loom' package, which shadow this CLI",
+            fix="pip uninstall loom && pip install --force-reinstall loom-context-graph",
+        ))
+    return checks
+
+
+def _expected_script_dirs() -> set[Path]:
+    """Script directories a `loom` installed into *this* Python could live in:
+    the environment's scripts dir, the interpreter's own dir (venv), and the
+    per-user install dir (`pip install --user`)."""
+    dirs = {Path(sysconfig.get_path("scripts")), Path(sys.executable).resolve().parent}
+    dirs.add(Path(site.getusersitepackages()).parent / "Scripts")
+    dirs.add(Path(site.getuserbase()) / "bin")
+    return dirs
+
+
+def _command_check(command: str | None, expected_dirs=None) -> Check:
+    if command is None:
+        return Check(
+            "loom-command", "warn", "`loom` not on PATH (using `python -m loom` works)",
+            fix="pip install loom-context-graph",
+        )
+    if expected_dirs is None:
+        expected_dirs = _expected_script_dirs()
+    expected = {os.path.normcase(str(Path(d).resolve())) for d in expected_dirs}
+    actual = os.path.normcase(str(Path(command).resolve().parent))
+    if actual in expected:
+        return Check("loom-command", "ok", command)
+    return Check(
+        "loom-command", "warn",
+        f"`loom` on PATH is {command}, not this environment's script — a different loom install may be shadowing it",
+        fix="activate the venv that has loom-context-graph installed, or reinstall: "
+            "pip install --force-reinstall loom-context-graph   "
+            "# verify with `where loom` (Windows) / `which loom` (POSIX)",
     )
 
 
@@ -104,7 +191,7 @@ def run_checks(store: str | Path | None = None, project: str | Path | None = Non
     """Run all doctor checks against the resolved store and project."""
     project_path = Path(project or Path.cwd()).resolve()
     store_path = resolve_store(store, project_path)
-    checks = [_python_check(), _dependencies_check()]
+    checks = [_python_check(), _dependencies_check(), *_package_checks()]
 
     if not store_path.exists():
         checks.append(Check(
@@ -125,14 +212,7 @@ def run_checks(store: str | Path | None = None, project: str | Path | None = Non
                                   fix="move the file aside and re-init: loom init"))
 
     checks.append(_mcp_check(project_path))
-    command = shutil.which("loom")
-    if command:
-        checks.append(Check("loom-command", "ok", command))
-    else:
-        checks.append(Check(
-            "loom-command", "warn", "`loom` not on PATH (using `python -m loom` works)",
-            fix="pip install loom-context-graph",
-        ))
+    checks.append(_command_check(shutil.which("loom")))
     return checks
 
 
