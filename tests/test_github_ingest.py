@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from loom.db import connect
-from loom.github_ingest import ingest_issue, ingest_pr
+from loom.github_ingest import ingest_gitlab_issue, ingest_gitlab_mr, ingest_issue, ingest_pr
 from loom.ingest_repo import ingest_repo
 from loom.review import list_memories
 from loom.schema import ensure_schema
@@ -90,6 +90,38 @@ class GithubIngestTest(unittest.TestCase):
         row = pending[result["stored"][0]]
         self.assertEqual(row["source"], "capture:github-issue")
         self.assertIn("leaf.py", row["about"])
+
+    def test_gitlab_mr_ingests_as_pending_with_bang_ref(self):
+        payload = {
+            "project": {"path_with_namespace": "group/demo"},
+            "object_attributes": {
+                "iid": 5, "title": "Pool connections",
+                "description": "We decided to pool connections in leaf.py because "
+                               "the database is slow under load.",
+            },
+        }
+        result = ingest_gitlab_mr(self.db, payload, files=["leaf.py"])
+        self.assertGreaterEqual(len(result["stored"]), 1)
+        pending = {m["id"]: m for m in list_memories(self.db, "pending")}
+        row = pending[result["stored"][0]]
+        self.assertEqual(row["source"], "capture:gitlab-mr")
+        self.assertIn("leaf.py", row["about"])
+        refs = {r["ref"] for r in self.db.execute("MATCH (m:Memory) RETURN m.source_ref AS ref")}
+        self.assertIn("group/demo!5", refs)
+
+    def test_gitlab_issue_ingests_with_hash_ref(self):
+        payload = {
+            "project": {"path_with_namespace": "group/demo"},
+            "object_attributes": {
+                "iid": 3, "title": "Migrate readers",
+                "description": "We decided to migrate leaf.py readers to the new API "
+                               "because the old one is deprecated and slow.",
+            },
+        }
+        result = ingest_gitlab_issue(self.db, payload)
+        self.assertGreaterEqual(len(result["stored"]), 1)
+        pending = {m["id"]: m for m in list_memories(self.db, "pending")}
+        self.assertEqual(pending[result["stored"][0]]["source"], "capture:gitlab-issue")
 
     def test_empty_event_is_a_noop(self):
         result = ingest_pr(self.db, {"repository": {}, "pull_request": {"number": 1}})

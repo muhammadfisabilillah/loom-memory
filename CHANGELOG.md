@@ -8,6 +8,12 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- GitLab parity: `/api/webhooks/gitlab` verifies `X-Gitlab-Token`,
+  posts MR impact analysis (dry-run unless `LOOM_GITLAB_COMMENT=1`), and
+  ingests MR/issue text as pending memories (`capture:gitlab-mr` /
+  `capture:gitlab-issue`, refs like `group/demo!5`); projects gain a
+  `gitlab_repo` field settable at create/PATCH time. Disable ingest with
+  `LOOM_GITLAB_INGEST=0`.
 - GitHub webhook deepening: PR and issue text (title, body, review and
   issue comments when a token is configured) now ingests as pending
   memories with `capture:github-pr` / `capture:github-issue` provenance

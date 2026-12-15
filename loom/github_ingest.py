@@ -1,4 +1,4 @@
-"""Ingest GitHub PR/issue text as pending memories (Fase 8).
+"""Ingest GitHub/GitLab PR/issue text as pending memories (Fase 8).
 
 The Fase 6 webhook already analyzes a PR's changed files; this module
 also harvests what the PR *says* — title, body, review comments, issue
@@ -66,6 +66,28 @@ def ingest_pr(db, payload: dict, reviews=(), comments=(), files=()) -> dict:
     text = build_event_text(pr.get("title"), pr.get("body"), reviews, comments)
     return ingest_text(db, text, source="github-pr",
                        source_ref=f"{repo}#{pr.get('number', '?')}", files=files)
+
+
+def _gitlab_ref(payload: dict, marker: str) -> str:
+    repo = (payload.get("project") or {}).get("path_with_namespace", "")
+    iid = (payload.get("object_attributes") or {}).get("iid", "?")
+    return f"{repo}{marker}{iid}"
+
+
+def ingest_gitlab_mr(db, payload: dict, notes=(), files=()) -> dict:
+    """Pending memories from a GitLab merge_request webhook payload + notes."""
+    attrs = payload.get("object_attributes") or {}
+    text = build_event_text(attrs.get("title"), attrs.get("description"), (), notes)
+    return ingest_text(db, text, source="gitlab-mr",
+                       source_ref=_gitlab_ref(payload, "!"), files=files)
+
+
+def ingest_gitlab_issue(db, payload: dict, notes=()) -> dict:
+    """Pending memories from a GitLab issue webhook payload + notes."""
+    attrs = payload.get("object_attributes") or {}
+    text = build_event_text(attrs.get("title"), attrs.get("description"), (), notes)
+    return ingest_text(db, text, source="gitlab-issue",
+                       source_ref=_gitlab_ref(payload, "#"))
 
 
 def ingest_issue(db, payload: dict, comments=()) -> dict:

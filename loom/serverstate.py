@@ -81,6 +81,7 @@ class ServerState:
                 "name": "demo",
                 "owner": "local",
                 "github_repo": "",
+                "gitlab_repo": "",
                 "store_path": str(demo_path),
                 "members": {"local": "owner"},
                 "created_at": _now(),
@@ -189,7 +190,8 @@ class ServerState:
     def _project_store(self, project_id: str) -> Path:
         return self.data_dir / "projects" / project_id / STORE_NAME
 
-    def create_project(self, owner: str, name: str, github_repo: str = "") -> dict:
+    def create_project(self, owner: str, name: str, github_repo: str = "",
+                       gitlab_repo: str = "") -> dict:
         quota = int(os.environ.get("LOOM_MAX_PROJECTS_PER_USER", "10"))
         owned = [p for p in self._meta["projects"].values() if p["owner"] == owner]
         if quota and len(owned) >= quota:
@@ -200,6 +202,7 @@ class ServerState:
             "name": name.strip() or "unnamed",
             "owner": owner,
             "github_repo": github_repo.strip(),
+            "gitlab_repo": gitlab_repo.strip(),
             "store_path": str(self._project_store(project_id)),
             "members": {owner: "owner"},
             "created_at": _now(),
@@ -261,6 +264,20 @@ class ServerState:
     def project_by_github_repo(self, full_name: str) -> dict | None:
         for project in self._meta["projects"].values():
             if project.get("github_repo") == full_name:
+                return project
+        return None
+
+    def set_gitlab_repo(self, requester: str, project_id: str, repo: str) -> dict:
+        project = self.require_role(project_id, requester, "owner", "admin")
+        with self._lock:
+            project["gitlab_repo"] = repo.strip()
+            self._save()
+        self.audit(requester, "project.gitlab_repo", project_id, repo.strip())
+        return project
+
+    def project_by_gitlab_repo(self, full_name: str) -> dict | None:
+        for project in self._meta["projects"].values():
+            if project.get("gitlab_repo") == full_name:
                 return project
         return None
 

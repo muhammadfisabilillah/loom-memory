@@ -224,7 +224,12 @@ Optional: `LOOM_GITHUB_WEBHOOK_SECRET` + `LOOM_GITHUB_TOKEN` enable the
 `LOOM_GITHUB_COMMENT=1`). The same webhook also ingests PR/issue text
 (title, body, reviews, comments) as **pending** memories anchored to the
 changed files — invisible until accepted via `loom review`; disable with
-`LOOM_GITHUB_INGEST=0`. `LOOM_MAX_PROJECTS_PER_USER` and
+`LOOM_GITHUB_INGEST=0`. GitLab works the same way via
+`/api/webhooks/gitlab` (`LOOM_GITLAB_WEBHOOK_TOKEN` header check,
+`LOOM_GITLAB_TOKEN` for API fetch/comment, `LOOM_GITLAB_COMMENT=1` to
+post MR impact notes, `LOOM_GITLAB_INGEST=0` to disable ingest) with the
+project's `gitlab_repo` set at create/PATCH time.
+`LOOM_MAX_PROJECTS_PER_USER` and
 `LOOM_MAX_MEMORIES_PER_PROJECT` set quotas. Without `LOOM_REQUIRE_AUTH`
 the server behaves exactly like the local single-user demo.
 

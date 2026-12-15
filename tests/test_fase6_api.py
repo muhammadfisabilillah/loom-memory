@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 ENV_KEYS = ("LOOM_REQUIRE_AUTH", "LOOM_SERVER_DATA", "LOOM_ADMIN_USER", "LOOM_STORE",
-            "LOOM_ADMIN_PASSWORD", "LOOM_GITHUB_WEBHOOK_SECRET",
+            "LOOM_ADMIN_PASSWORD", "LOOM_GITHUB_WEBHOOK_SECRET", "LOOM_GITLAB_WEBHOOK_TOKEN",
             "LOOM_MAX_MEMORIES_PER_PROJECT")
 _TMP = tempfile.TemporaryDirectory()
 _APP = None
@@ -46,6 +46,7 @@ def setUpModule():
         LOOM_ADMIN_USER="admin",
         LOOM_ADMIN_PASSWORD="admin-password-1",
         LOOM_GITHUB_WEBHOOK_SECRET="test-secret",
+        LOOM_GITLAB_WEBHOOK_TOKEN="gl-test-token",
     )
 
 
@@ -222,6 +223,52 @@ class HostedApiTest(unittest.TestCase):
         # Redelivery (e.g. synchronize) dedupes instead of storing twice.
         again = self.client.post("/api/webhooks/github", content=raw, headers=headers)
         self.assertEqual(again.json()["ingest"]["stored"], [])
+
+    def test_gitlab_webhook_mr_impact_and_ingest(self):
+        pid, alice, _member = self.make_project()
+        patched = self.client.patch(f"/api/projects/{pid}", headers=auth(alice),
+                                    json={"gitlab_repo": "group/gl-demo"})
+        self.assertEqual(patched.status_code, 200, patched.text)
+        self.assertEqual(patched.json()["gitlab_repo"], "group/gl-demo")
+        src = Path(_TMP.name) / "glsrc"
+        src.mkdir(exist_ok=True)
+        (src / "leaf.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (src / "top.py").write_text("from leaf import VALUE\n", encoding="utf-8")
+        db, lock = _APP.STATE.db_for(pid)
+        from loom.ingest_repo import ingest_repo
+        with lock:
+            ingest_repo(db, src, "demo")
+
+        payload = {
+            "object_kind": "merge_request",
+            "project": {"id": 42, "path_with_namespace": "group/gl-demo"},
+            "object_attributes": {
+                "iid": 5, "action": "open", "title": "Pool connections",
+                "description": "We decided to pool connections in leaf.py because "
+                               "the database is slow under load.",
+            },
+            "loom_changed_files": ["leaf.py"],
+        }
+        raw = json.dumps(payload).encode()
+        headers = {"X-Gitlab-Token": "gl-test-token"}
+        response = self.client.post("/api/webhooks/gitlab", content=raw, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertIn("top.py", body["comment"] or "")
+        self.assertIn("MR impact", body["comment"] or "")
+        self.assertFalse(body["posted"])  # dry-run without LOOM_GITLAB_COMMENT=1
+        self.assertGreaterEqual(len(body["ingest"]["stored"]), 1)
+
+        with lock:
+            rows = list(db.execute(
+                "MATCH (m:Memory) WHERE m.review_status = 'pending' "
+                "RETURN m.source AS source, m.source_ref AS ref"))
+        self.assertTrue(any(r["source"] == "capture:gitlab-mr"
+                            and r["ref"] == "group/gl-demo!5" for r in rows), rows)
+
+        unsigned = self.client.post("/api/webhooks/gitlab", content=raw,
+                                    headers={"X-Gitlab-Token": "wrong"})
+        self.assertEqual(unsigned.status_code, 401)
 
     def test_admin_endpoints_require_admin(self):
         _name, token = self.make_user("carol")

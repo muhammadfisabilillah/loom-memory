@@ -163,7 +163,7 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 - [x] Visibilitas update: cek `update` opt-in di `loom doctor` (`LOOM_CHECK_UPDATES=1`, PyPI JSON + timeout 3s, peringatan berisi perintah upgrade) + guard di workflow publish bahwa tag == versi `pyproject.toml` == `loom/__init__.py` (versi masih diduplikasi di dua tempat itu; guard yang mencegah drift)
 - [ ] Publish ekstensi VS Code ke Marketplace (scaffold Fase 5 sudah ter-compile) + listing MCP registry
 - [x] GitHub diperdalam: ingest isi PR/issue (judul, body, review comments, issue comments via token) sebagai Memory *pending* berprovenance (`capture:github-pr`/`capture:github-issue`, `source_ref` `repo#nomor`) ter-link ke file yang disebut/file berubah; redelivery ter-dedupe; bisa dimatikan `LOOM_GITHUB_INGEST=0` (`loom/github_ingest.py`) — GitHub App tetap dievaluasi terpisah, bukan default
-- [ ] GitLab parity: webhook MR untuk komentar dampak seperti GitHub
+- [x] GitLab parity: `/api/webhooks/gitlab` (MR + issue) untuk komentar dampak **dan** ingest pending (`capture:gitlab-mr`/`capture:gitlab-issue`), field project `gitlab_repo`; token header `X-Gitlab-Token`, fetch/post via `LOOM_GITLAB_TOKEN`
 - [ ] Adapter tiket read-only (Jira/Linear): export/API → Note tiket dengan relasi tiket ↔ PR ↔ commit ↔ file; transkrip Slack/Teams masuk lewat jalur `.txt` yang sudah ada
 - [ ] Notifikasi hosted saja (opt-in): digest review pending, graph basi, PR berdampak besar via email/Slack webhook. IMAP live di mode lokal sengaja **tidak** — ingest `.eml` hasil export sudah cukup
 - [ ] Hook sesi agent native per-client (sisa Fase 5): capture transkrip otomatis dari OpenCode/Claude tanpa user menyuruh
