@@ -8,6 +8,8 @@ from loom.doctor import (
     _dependencies_check,
     _package_checks,
     _python_check,
+    _update_check,
+    _version_tuple,
     has_failures,
     run_checks,
 )
@@ -62,6 +64,24 @@ class PackageChecksTest(unittest.TestCase):
         self.assertEqual(by_name["name-collision"].status, "fail")
         self.assertIn("pip uninstall loom", by_name["name-collision"].fix)
         self.assertTrue(has_failures(checks))
+
+
+class UpdateCheckTest(unittest.TestCase):
+    def test_newer_version_warns_with_upgrade_fix(self):
+        check = _update_check("0.4.2", "0.4.3")
+        self.assertEqual(check.status, "warn")
+        self.assertIn("pip install -U loom-context-graph", check.fix)
+
+    def test_current_version_is_ok(self):
+        self.assertEqual(_update_check("0.4.3", "0.4.3").status, "ok")
+
+    def test_numeric_compare_not_lexicographic(self):
+        self.assertGreater(_version_tuple("0.4.10"), _version_tuple("0.4.2"))
+
+    def test_unreachable_pypi_warns_without_fix_command(self):
+        check = _update_check("0.4.3", None)
+        self.assertEqual(check.status, "warn")
+        self.assertIn("LOOM_CHECK_UPDATES", check.fix)
 
 
 class CommandCheckTest(unittest.TestCase):

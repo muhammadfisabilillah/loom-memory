@@ -6,6 +6,21 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- `loom doctor` update check (opt-in, `LOOM_CHECK_UPDATES=1`): compares the
+  running version against PyPI (3s timeout, cached nowhere, silent-by-default
+  so offline use is unaffected) and warns with the exact upgrade command.
+- Publish workflow now refuses to upload when the git tag, `pyproject.toml`
+  version, and `loom.__version__` disagree.
+
+### Fixed
+
+- `loom ask` anchors no longer match substrings inside other words
+  (a symbol named `me` matched Indonesian `memakainya`, `db` matched
+  inside `db.py`): bare names need a whole-token match and length ≥ 3,
+  and anchors subsumed by a longer anchor are dropped.
+
 ## [0.4.3] - 2026-12-15
 
 ### Added

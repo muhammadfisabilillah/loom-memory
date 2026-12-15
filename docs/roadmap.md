@@ -160,7 +160,7 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 
 **Tujuan:** Loom muncul di tempat developer sudah bekerja, dan sumber konteksnya boleh dari mana saja — asalkan setiap integrasi **terhubung ke graph** (punya edge ke file/symbol) dan **opt-in** (lokal tetap offline-first, kredensial layanan tidak pernah disimpan di mode lokal).
 
-- [ ] Visibilitas update: cek versi terbaru opt-in di `loom doctor` (PyPI, cache + timeout, senyap saat offline) dengan teks perbaikan `pip install -U loom-context-graph`; guard CI bahwa tag == versi di satu sumber kebenaran (saat ini versi diduplikasi di `pyproject.toml` + `loom/__init__.py`)
+- [x] Visibilitas update: cek `update` opt-in di `loom doctor` (`LOOM_CHECK_UPDATES=1`, PyPI JSON + timeout 3s, peringatan berisi perintah upgrade) + guard di workflow publish bahwa tag == versi `pyproject.toml` == `loom/__init__.py` (versi masih diduplikasi di dua tempat itu; guard yang mencegah drift)
 - [ ] Publish ekstensi VS Code ke Marketplace (scaffold Fase 5 sudah ter-compile) + listing MCP registry
 - [ ] GitHub diperdalam: ingest isi PR/issue (deskripsi + review comments) sebagai Note/Memory berprovenance yang ter-link ke file disentuh PR — memperluas webhook Fase 6 yang sekarang hanya komentar dampak; GitHub App dievaluasi terpisah, bukan default
 - [ ] GitLab parity: webhook MR untuk komentar dampak seperti GitHub

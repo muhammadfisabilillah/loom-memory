@@ -23,6 +23,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify tag matches package version
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          from loom import __version__
+          meta = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          assert meta == __version__ == tag, f"version mismatch: pyproject={meta} __init__={__version__} tag={tag}"
+          print(f"OK: tag, pyproject and __init__ all agree on {tag}")
+          PY
+
       - name: Build sdist and wheel
         run: |
           python -m pip install --upgrade pip build twine

@@ -76,6 +76,17 @@ class AskTest(ProjectCase):
         joined = " ".join(c for item in result["evidence"] for c in item["citations"])
         self.assertIn("IMPORTS", joined)
 
+    def test_substring_noise_is_not_an_anchor(self):
+        # 'me' inside "memakainya" (and 'db' inside 'db.py') must not anchor:
+        # only the actually-named file grounds the answer.
+        result = ask(self.db, "Apa yang terhubung ke loom/db.py dan siapa yang memakainya?")
+        # temp project has plain db.py at root, so the path anchor is db.py
+        self.assertEqual(result["anchors"], ["db.py"])
+
+    def test_bare_symbol_needs_a_whole_token(self):
+        result = ask(self.db, "What does connect_db do in this codebase?")
+        self.assertEqual(result["anchors"], ["connect_db"])
+
     def test_unanchored_question_says_so_and_cites_vector_only(self):
         result = ask(self.db, "What is the airspeed velocity of an unladen swallow?")
         self.assertEqual(result["anchors"], [])

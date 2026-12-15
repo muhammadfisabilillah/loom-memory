@@ -10,16 +10,40 @@ semantic-only hits. Answers with at least one graph-cited item are
 
 from __future__ import annotations
 
+import re
+
 from .context import context_for
 from .retrieve import hybrid_context, search_all
 
 _MAX_ANCHORS = 3
+_PATH_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".md", ".txt", ".toml", ".json")
+
+
+def _is_path_like(candidate: str) -> bool:
+    return "/" in candidate or candidate.lower().endswith(_PATH_SUFFIXES)
+
+
+def _mentioned(candidate: str, question: str) -> bool:
+    """Did the question actually name this node?
+
+    Path-like candidates match as substrings. Bare names (symbols/topics)
+    must appear as whole tokens — otherwise a symbol called `me` "matches"
+    inside Indonesian `memakainya`, and `db` matches inside `db.py`,
+    producing noise anchors whose VECTOR citations drown the real ones.
+    Bare names shorter than 3 chars are too generic to anchor on.
+    """
+    if _is_path_like(candidate):
+        return candidate in question
+    if len(candidate) < 3:
+        return False
+    return re.search(rf"(?<![\w.-]){re.escape(candidate)}(?![\w.-])", question) is not None
 
 
 def _anchors(db, question: str) -> list[str]:
     """Graph nodes (file paths, symbol names, note titles) named in the question.
 
-    Longest match first so `loom/db.py` wins over `db.py` when both appear.
+    Longest match first so `loom/db.py` wins over `db.py` when both appear;
+    anchors subsumed by a longer anchor (`db` inside `loom/db.py`) are dropped.
     """
     candidates: set[str] = set()
     queries = [
@@ -33,9 +57,14 @@ def _anchors(db, question: str) -> list[str]:
             candidates.update(r["value"] for r in db.execute(query) if r["value"])
         except Exception:
             continue
-    found = [c for c in candidates if c and c in question]
+    found = [c for c in candidates if c and _mentioned(c, question)]
     found.sort(key=len, reverse=True)
-    return found[:_MAX_ANCHORS]
+    kept: list[str] = []
+    for candidate in found:
+        if any(candidate in longer for longer in kept):
+            continue
+        kept.append(candidate)
+    return kept[:_MAX_ANCHORS]
 
 
 def _citation(seed: str, row: dict) -> tuple[str, bool]:

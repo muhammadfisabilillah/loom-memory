@@ -15,6 +15,7 @@ import shutil
 import site
 import sys
 import sysconfig
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -96,6 +97,45 @@ def _package_checks(dist_version=_UNSET, foreign_version=_UNSET, code_version: s
             fix="pip uninstall loom && pip install --force-reinstall loom-context-graph",
         ))
     return checks
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    """Numeric tuple for simple dotted versions (`0.4.10` > `0.4.2`)."""
+    out = []
+    for piece in str(version).split("."):
+        digits = ""
+        for ch in piece:
+            if not ch.isdigit():
+                break
+            digits += ch
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
+
+
+def _latest_pypi_version(dist: str = DIST_NAME, timeout: float = 3.0) -> str | None:
+    """Latest version on PyPI, or None when unreachable (offline doctor stays quiet)."""
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{dist}/json", timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))["info"]["version"]
+    except Exception:
+        return None
+
+
+def _update_check(installed_version: str, latest_version: str | None) -> Check:
+    """Opt-in (LOOM_CHECK_UPDATES=1) freshness check against PyPI."""
+    if latest_version is None:
+        return Check(
+            "update", "warn",
+            "update check enabled but PyPI could not be reached (offline?)",
+            fix="re-run when online, or unset LOOM_CHECK_UPDATES",
+        )
+    if _version_tuple(latest_version) > _version_tuple(installed_version):
+        return Check(
+            "update", "warn",
+            f"{DIST_NAME} {latest_version} available (installed: {installed_version})",
+            fix=f"pip install -U {DIST_NAME}",
+        )
+    return Check("update", "ok", f"{DIST_NAME} {installed_version} is the latest release")
 
 
 def _expected_script_dirs() -> set[Path]:
@@ -192,6 +232,8 @@ def run_checks(store: str | Path | None = None, project: str | Path | None = Non
     project_path = Path(project or Path.cwd()).resolve()
     store_path = resolve_store(store, project_path)
     checks = [_python_check(), _dependencies_check(), *_package_checks()]
+    if os.environ.get("LOOM_CHECK_UPDATES"):
+        checks.append(_update_check(__version__, _latest_pypi_version()))
 
     if not store_path.exists():
         checks.append(Check(
