@@ -26,6 +26,7 @@ from loom.context import context_for
 from loom.github_ingest import ingest_gitlab_issue, ingest_gitlab_mr, ingest_issue, ingest_pr
 from loom.impact import impact_for
 from loom.notify import pending_digest, send_notification
+from loom.ticket_ingest import ingest_ticket, parse_ticket_payload
 from loom.memory import remember as _remember
 from loom.report import graph_report
 from loom.retrieve import _memory_meta, search_all, search_memories
@@ -769,6 +770,40 @@ async def gitlab_webhook(request: Request) -> dict:
     STATE.audit("gitlab-webhook", "mr.analysis", project_id, f"{repo}!{iid}")
     return {"project": project_id, "files": files, "comment": comment,
             "posted": posted, "ingest": ingest_result, "notified": notified}
+
+
+# -- ticket webhooks (Jira / Linear) --------------------------------------------------------
+
+def _verify_ticket_token(request: Request) -> bool:
+    secret = os.environ.get("LOOM_TICKET_WEBHOOK_TOKEN", "")
+    if not secret:
+        return os.environ.get("LOOM_WEBHOOK_ALLOW_UNSIGNED", "") == "1"
+    return hmac.compare_digest(request.headers.get("x-loom-ticket-token", "") or "", secret)
+
+
+@app.post("/api/webhooks/tickets")
+async def ticket_webhook(request: Request, project: str) -> dict:
+    if not _verify_ticket_token(request):
+        raise HTTPException(401, "invalid webhook token")
+    if STATE.get_project(project) is None:
+        raise HTTPException(404, f"no Loom project {project!r}")
+    payload = json.loads(await request.body() or b"{}")
+    parsed = parse_ticket_payload(payload, request.query_params.get("provider"))
+    if parsed is None:
+        raise HTTPException(
+            400, "unrecognized ticket payload (expected a Jira issue or Linear Issue webhook)")
+    db, lock = _project_db(project)
+    ingest_result = {"extracted": 0, "stored": [], "duplicates": 0}
+    if os.environ.get("LOOM_TICKET_INGEST", "1") != "0":
+        with lock:
+            ingest_result = ingest_ticket(db, parsed)
+    actor = f"{parsed['provider']}-webhook"
+    STATE.audit(actor, "ticket.ingest", project,
+                f"{parsed['identifier']}: stored {len(ingest_result['stored'])} pending")
+    notified = send_notification(pending_digest(
+        parsed["identifier"], len(ingest_result["stored"]))) if ingest_result["stored"] else False
+    return {"provider": parsed["provider"], "identifier": parsed["identifier"],
+            "project": project, "ingest": ingest_result, "notified": notified}
 
 
 # -- admin --------------------------------------------------------------------------------

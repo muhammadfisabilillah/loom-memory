@@ -228,8 +228,10 @@ changed files — invisible until accepted via `loom review`; disable with
 `/api/webhooks/gitlab` (`LOOM_GITLAB_WEBHOOK_TOKEN` header check,
 `LOOM_GITLAB_TOKEN` for API fetch/comment, `LOOM_GITLAB_COMMENT=1` to
 post MR impact notes, `LOOM_GITLAB_INGEST=0` to disable ingest) with the
-project's `gitlab_repo` set at create/PATCH time. Set
-`LOOM_NOTIFY_WEBHOOK_URL` to a Slack/Discord-compatible incoming webhook
+project's `gitlab_repo` set at create/PATCH time. Tickets work too: Jira/Linear issue webhooks POST to
+`/api/webhooks/tickets?project=<id>` (header `X-Loom-Ticket-Token` =
+`LOOM_TICKET_WEBHOOK_TOKEN`) and ingest the same pending way.
+Set `LOOM_NOTIFY_WEBHOOK_URL` to a Slack/Discord-compatible incoming webhook
 to get a best-effort ping whenever webhook ingest stores pending
 memories.
 `LOOM_MAX_PROJECTS_PER_USER` and

@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 ENV_KEYS = ("LOOM_REQUIRE_AUTH", "LOOM_SERVER_DATA", "LOOM_ADMIN_USER", "LOOM_STORE",
             "LOOM_ADMIN_PASSWORD", "LOOM_GITHUB_WEBHOOK_SECRET", "LOOM_GITLAB_WEBHOOK_TOKEN",
-            "LOOM_MAX_MEMORIES_PER_PROJECT")
+            "LOOM_TICKET_WEBHOOK_TOKEN", "LOOM_MAX_MEMORIES_PER_PROJECT")
 _TMP = tempfile.TemporaryDirectory()
 _APP = None
 
@@ -47,6 +47,7 @@ def setUpModule():
         LOOM_ADMIN_PASSWORD="admin-password-1",
         LOOM_GITHUB_WEBHOOK_SECRET="test-secret",
         LOOM_GITLAB_WEBHOOK_TOKEN="gl-test-token",
+        LOOM_TICKET_WEBHOOK_TOKEN="ticket-secret",
     )
 
 
@@ -275,6 +276,46 @@ class HostedApiTest(unittest.TestCase):
         unsigned = self.client.post("/api/webhooks/gitlab", content=raw,
                                     headers={"X-Gitlab-Token": "wrong"})
         self.assertEqual(unsigned.status_code, 401)
+
+    def test_ticket_webhook_jira_ingest(self):
+        pid, alice, _member = self.make_project()
+        src = Path(_TMP.name) / "ticketsrc"
+        src.mkdir(exist_ok=True)
+        (src / "leaf.py").write_text("VALUE = 1\n", encoding="utf-8")
+        db, lock = _APP.STATE.db_for(pid)
+        from loom.ingest_repo import ingest_repo
+        with lock:
+            ingest_repo(db, src, "demo")
+
+        payload = {
+            "webhookEvent": "jira:issue_created",
+            "issue": {"key": "DEMO-9", "fields": {
+                "summary": "Pool connections",
+                "description": "We decided to pool connections in leaf.py because "
+                               "the database is slow under load.",
+            }},
+        }
+        headers = {"X-Loom-Ticket-Token": "ticket-secret"}
+        response = self.client.post(f"/api/webhooks/tickets?project={pid}",
+                                    headers=headers, json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["provider"], "jira")
+        self.assertEqual(body["identifier"], "DEMO-9")
+        self.assertGreaterEqual(len(body["ingest"]["stored"]), 1)
+        with lock:
+            rows = list(db.execute(
+                "MATCH (m:Memory) WHERE m.review_status = 'pending' "
+                "RETURN m.source AS source, m.source_ref AS ref"))
+        self.assertTrue(any(r["source"] == "capture:jira-ticket" and r["ref"] == "DEMO-9"
+                            for r in rows), rows)
+
+        bad_token = self.client.post(f"/api/webhooks/tickets?project={pid}",
+                                     headers={"X-Loom-Ticket-Token": "wrong"}, json=payload)
+        self.assertEqual(bad_token.status_code, 401)
+        unknown = self.client.post(f"/api/webhooks/tickets?project={pid}",
+                                   headers=headers, json={"hello": "world"})
+        self.assertEqual(unknown.status_code, 400)
 
     def test_admin_endpoints_require_admin(self):
         _name, token = self.make_user("carol")

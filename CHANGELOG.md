@@ -10,6 +10,11 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- Ticket webhooks: `POST /api/webhooks/tickets?project=<id>` accepts Jira
+  (ADF or plain-text descriptions) and Linear `Issue` payloads behind
+  `X-Loom-Ticket-Token` (`LOOM_TICKET_WEBHOOK_TOKEN`), ingesting them as
+  pending memories (`capture:jira-ticket` / `capture:linear-ticket`).
+  Receiver-side only — API polling is deliberately not built in.
 - Hosted notifications: when webhook ingest stores pending memories,
   a best-effort POST (`{"text": ...}`, Slack/Discord-compatible) goes to
   `LOOM_NOTIFY_WEBHOOK_URL`; failures never affect the webhook response
