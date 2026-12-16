@@ -89,11 +89,16 @@ class CommandCheckTest(unittest.TestCase):
         self.assertEqual(_command_check(None).status, "warn")
 
     def test_command_in_expected_dir_is_ok(self):
-        check = _command_check(r"C:\venv\Scripts\loom.exe", expected_dirs=[r"C:\venv\Scripts"])
+        # Portable paths: hard-coded backslashes break on POSIX CI runners.
+        scripts = str(Path("venv") / "Scripts")
+        check = _command_check(str(Path("venv") / "Scripts" / "loom.exe"),
+                               expected_dirs=[scripts])
         self.assertEqual(check.status, "ok")
 
     def test_command_elsewhere_warns_about_shadowing(self):
-        check = _command_check(r"C:\other\Scripts\loom.exe", expected_dirs=[r"C:\venv\Scripts"])
+        scripts = str(Path("venv") / "Scripts")
+        check = _command_check(str(Path("other") / "Scripts" / "loom.exe"),
+                               expected_dirs=[scripts])
         self.assertEqual(check.status, "warn")
         self.assertIn("where loom", check.fix)
 
