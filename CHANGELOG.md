@@ -10,6 +10,12 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- OpenCode native plugin (`opencode-plugin/`, V2 server API): registers
+  the `loom` MCP server, adds `/loom-ask` and `/loom-setup` commands,
+  injects a one-line graph summary into the system context once per
+  session, and can capture session transcripts on idle
+  (`captureOnIdle: true`, landing as pending memories). Typechecks
+  against `@opencode/plugin`; npm publishing still pending.
 - Plugin bundles: Claude Code plugin (`claude-plugin/`: manifest +
   `.mcp.json` + `/loom:ask` & `/loom:setup` commands) and Gemini CLI
   extension (`gemini-extension/`: `gemini-extension.json` + context

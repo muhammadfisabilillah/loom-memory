@@ -66,6 +66,25 @@ class VsCodeExtensionManifestTest(unittest.TestCase):
         self.assertTrue((ROOT / "vscode-extension" / "LICENSE").is_file())
 
 
+class OpenCodePluginManifestTest(unittest.TestCase):
+    def test_package_shape_and_entrypoint(self):
+        pkg = _load(ROOT / "opencode-plugin" / "package.json")
+        self.assertEqual(pkg["name"], "opencode-loom-plugin")
+        self.assertEqual(pkg["version"], __version__)
+        self.assertEqual(pkg["exports"]["."], "./src/index.ts")
+        self.assertIn("@opencode/plugin", pkg["dependencies"])
+
+    def test_source_registers_mcp_commands_and_context_hook(self):
+        src = (ROOT / "opencode-plugin" / "src" / "index.ts").read_text(encoding="utf-8")
+        self.assertIn('Plugin.define({', src)
+        self.assertIn('id: "loom"', src)
+        self.assertIn("ctx.mcp.transform", src)
+        self.assertIn('"loom-ask"', src)
+        self.assertIn('"loom-setup"', src)
+        self.assertIn('ctx.session.hook("context"', src)
+        self.assertIn("loom-context-graph", src)  # uvx one-click launch
+
+
 @unittest.skipUnless(shutil.which("uvx"), "uvx not installed (plugin one-click path)")
 class UvxLaunchSmokeTest(unittest.TestCase):
     def test_manifest_command_starts_an_mcp_server_with_ask_tool(self):
