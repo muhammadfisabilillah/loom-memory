@@ -165,7 +165,7 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 - [x] GitHub diperdalam: ingest isi PR/issue (judul, body, review comments, issue comments via token) sebagai Memory *pending* berprovenance (`capture:github-pr`/`capture:github-issue`, `source_ref` `repo#nomor`) ter-link ke file yang disebut/file berubah; redelivery ter-dedupe; bisa dimatikan `LOOM_GITHUB_INGEST=0` (`loom/github_ingest.py`) — GitHub App tetap dievaluasi terpisah, bukan default
 - [x] GitLab parity: `/api/webhooks/gitlab` (MR + issue) untuk komentar dampak **dan** ingest pending (`capture:gitlab-mr`/`capture:gitlab-issue`), field project `gitlab_repo`; token header `X-Gitlab-Token`, fetch/post via `LOOM_GITLAB_TOKEN`
 - [ ] Adapter tiket read-only (Jira/Linear): export/API → Note tiket dengan relasi tiket ↔ PR ↔ commit ↔ file; transkrip Slack/Teams masuk lewat jalur `.txt` yang sudah ada
-- [ ] Notifikasi hosted saja (opt-in): digest review pending, graph basi, PR berdampak besar via email/Slack webhook. IMAP live di mode lokal sengaja **tidak** — ingest `.eml` hasil export sudah cukup
+- [x] Notifikasi hosted saja (opt-in): ping best-effort ke `LOOM_NOTIFY_WEBHOOK_URL` (payload `{"text": ...}` ala Slack/Discord) setiap webhook ingest menyimpan memory pending, dengan field `notified` di respons; kegagalan tidak menggagalkan webhook. SMTP/IMAP bawaan sengaja **tidak** — URL diarahkan ke relay sendiri bila ingin email; ingest `.eml` hasil export tetap jalan di mode lokal
 - [ ] Hook sesi agent native per-client (sisa Fase 5): capture transkrip otomatis dari OpenCode/Claude tanpa user menyuruh
 - [ ] Aset launch publik: GIF demo 60 detik + video (sisa Fase 1)
 

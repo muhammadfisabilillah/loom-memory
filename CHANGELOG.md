@@ -10,6 +10,11 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- Hosted notifications: when webhook ingest stores pending memories,
+  a best-effort POST (`{"text": ...}`, Slack/Discord-compatible) goes to
+  `LOOM_NOTIFY_WEBHOOK_URL`; failures never affect the webhook response
+  (`notified` reports the outcome). No built-in SMTP — point the URL at
+  your own mail/chat relay.
 - GitLab parity: `/api/webhooks/gitlab` verifies `X-Gitlab-Token`,
   posts MR impact analysis (dry-run unless `LOOM_GITLAB_COMMENT=1`), and
   ingests MR/issue text as pending memories (`capture:gitlab-mr` /

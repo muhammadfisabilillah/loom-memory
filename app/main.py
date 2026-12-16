@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from loom.context import context_for
 from loom.github_ingest import ingest_gitlab_issue, ingest_gitlab_mr, ingest_issue, ingest_pr
 from loom.impact import impact_for
+from loom.notify import pending_digest, send_notification
 from loom.memory import remember as _remember
 from loom.report import graph_report
 from loom.retrieve import _memory_meta, search_all, search_memories
@@ -601,7 +602,10 @@ async def github_webhook(request: Request) -> dict:
             STATE.audit("github-webhook", "issue.ingest", project_id,
                         f"{repo}#{payload.get('issue', {}).get('number', '?')}: "
                         f"stored {len(ingest_result['stored'])} pending")
-        return {"project": project_id, "ingest": ingest_result}
+        notified = send_notification(pending_digest(
+            f"{repo}#{payload.get('issue', {}).get('number', '?')}",
+            len(ingest_result["stored"]))) if ingest_result["stored"] else False
+        return {"project": project_id, "ingest": ingest_result, "notified": notified}
 
     if action not in ("opened", "reopened", "synchronize"):
         return {"ignored": True, "action": action}
@@ -637,9 +641,12 @@ async def github_webhook(request: Request) -> dict:
                 posted = 200 <= response.status < 300
         except Exception:
             posted = False
+    notified = send_notification(pending_digest(
+        f"{repo}#{pr.get('number', '?')}", len(ingest_result["stored"]))) \
+        if ingest_result["stored"] else False
     STATE.audit("github-webhook", "pr.analysis", project_id, f"{repo}#{pr.get('number', '?')}")
     return {"project": project_id, "files": files, "comment": comment,
-            "posted": posted, "ingest": ingest_result}
+            "posted": posted, "ingest": ingest_result, "notified": notified}
 
 
 # -- GitLab MR/issue webhook (parity with GitHub) ----------------------------------------
@@ -725,7 +732,9 @@ async def gitlab_webhook(request: Request) -> dict:
                 ingest_result = ingest_gitlab_issue(db, payload, notes)
             STATE.audit("gitlab-webhook", "issue.ingest", project_id,
                         f"{repo}#{iid}: stored {len(ingest_result['stored'])} pending")
-        return {"project": project_id, "ingest": ingest_result}
+        notified = send_notification(pending_digest(
+            f"{repo}#{iid}", len(ingest_result["stored"]))) if ingest_result["stored"] else False
+        return {"project": project_id, "ingest": ingest_result, "notified": notified}
 
     if action not in ("open", "reopen", "update"):
         return {"ignored": True, "action": action}
@@ -755,9 +764,11 @@ async def gitlab_webhook(request: Request) -> dict:
                 posted = 200 <= response.status < 300
         except Exception:
             posted = False
+    notified = send_notification(pending_digest(
+        f"{repo}!{iid}", len(ingest_result["stored"]))) if ingest_result["stored"] else False
     STATE.audit("gitlab-webhook", "mr.analysis", project_id, f"{repo}!{iid}")
     return {"project": project_id, "files": files, "comment": comment,
-            "posted": posted, "ingest": ingest_result}
+            "posted": posted, "ingest": ingest_result, "notified": notified}
 
 
 # -- admin --------------------------------------------------------------------------------

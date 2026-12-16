@@ -209,9 +209,15 @@ class HostedApiTest(unittest.TestCase):
         raw = json.dumps(payload).encode()
         signature = "sha256=" + hmac.new(b"test-secret", raw, hashlib.sha256).hexdigest()
         headers = {"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": signature}
-        response = self.client.post("/api/webhooks/github", content=raw, headers=headers)
+        os.environ["LOOM_NOTIFY_WEBHOOK_URL"] = "http://127.0.0.1:9/hook"  # dead on purpose
+        try:
+            response = self.client.post("/api/webhooks/github", content=raw, headers=headers)
+        finally:
+            os.environ.pop("LOOM_NOTIFY_WEBHOOK_URL", None)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertGreaterEqual(len(response.json()["ingest"]["stored"]), 1)
+        # Best-effort: unreachable notify endpoint must not fail the webhook.
+        self.assertFalse(response.json()["notified"])
 
         with lock:
             rows = list(db.execute(
