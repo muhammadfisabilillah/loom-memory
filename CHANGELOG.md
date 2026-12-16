@@ -10,6 +10,11 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- MCP registry prep: `server.json` at the repo root (io.github namespace,
+  PyPI package, stdio transport) ready for `mcp-publisher` once the
+  maintainer logs in; Claude plugin gains a SessionStart status hook;
+  generated terminal demo asset `docs/demo/loom-demo.svg`
+  (`scripts/make_demo_svg.py`) plus GIF recording notes.
 - OpenCode native plugin (`opencode-plugin/`, V2 server API): registers
   the `loom` MCP server, adds `/loom-ask` and `/loom-setup` commands,
   injects a one-line graph summary into the system context once per

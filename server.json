@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.muhammadfisabilillah/loom-context-graph",
+  "title": "Loom Context Graph",
+  "description": "Connected context graph for coding agents: ask, context, remember, search, forget, and history over files, symbols, notes, and memories — with cited graph paths, local-first.",
+  "version": "0.4.4",
+  "websiteUrl": "https://loom-website-ten.vercel.app/",
+  "repository": {
+    "url": "https://github.com/muhammadfisabilillah/loom-memory",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "loom-context-graph",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

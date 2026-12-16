@@ -85,6 +85,35 @@ class OpenCodePluginManifestTest(unittest.TestCase):
         self.assertIn("loom-context-graph", src)  # uvx one-click launch
 
 
+class McpRegistryServerJsonTest(unittest.TestCase):
+    def test_server_json_shape_for_pypi_listing(self):
+        server = _load(ROOT / "server.json")
+        self.assertEqual(server["name"],
+                         "io.github.muhammadfisabilillah/loom-context-graph")
+        self.assertEqual(server["version"], __version__)
+        self.assertEqual(server["repository"]["source"], "github")
+        self.assertIn("github.com/muhammadfisabilillah/loom-memory",
+                      server["repository"]["url"])
+        package = server["packages"][0]
+        self.assertEqual(package["registryType"], "pypi")
+        self.assertEqual(package["identifier"], "loom-context-graph")
+        self.assertEqual(package["transport"]["type"], "stdio")
+
+
+class ClaudeHookAndDemoAssetTest(unittest.TestCase):
+    def test_session_start_hook_runs_loom_status(self):
+        hooks = _load(ROOT / "claude-plugin" / "hooks" / "hooks.json")
+        entries = hooks["hooks"]["SessionStart"]
+        commands = [h["command"] for e in entries for h in e["hooks"]]
+        self.assertTrue(any("loom" in c and "status" in c for c in commands), commands)
+
+    def test_demo_svg_is_real_terminal_output(self):
+        svg = (ROOT / "docs" / "demo" / "loom-demo.svg").read_text(encoding="utf-8")
+        self.assertIn("<svg", svg)
+        self.assertIn("$ loom ask", svg)
+        self.assertIn("$ loom status", svg)
+
+
 @unittest.skipUnless(shutil.which("uvx"), "uvx not installed (plugin one-click path)")
 class UvxLaunchSmokeTest(unittest.TestCase):
     def test_manifest_command_starts_an_mcp_server_with_ask_tool(self):

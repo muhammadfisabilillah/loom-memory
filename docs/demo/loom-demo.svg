@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="1279" viewBox="0 0 920 1279" font-family="Consolas, Menlo, monospace" font-size="13">
+<rect width="920" height="1279" rx="10" fill="#0d1117"/>
+<circle cx="34" cy="24" r="6" fill="#ff5f57"/><circle cx="54" cy="24" r="6" fill="#febc2e"/><circle cx="74" cy="24" r="6" fill="#28c840"/>
+<text x="94" y="28" fill="#8b949e">loom demo — pip install loom-context-graph</text>
+<text x="24" y="58" fill="#7ee787" font-weight="bold">$ loom status</text>
+<text x="24" y="77" fill="#d6deeb">store: C:\Users\Abil\AppData\Local\Temp\tmpywi2qxap\demo.rl</text>
+<text x="24" y="96" fill="#d6deeb">graph: File=59, Memory=10, Note=7, Package=4, Project=1, Route=33, Symbol=418, Topic=9</text>
+<text x="24" y="115" fill="#d6deeb">last ingest: 2026-12-14T14:14:32+00:00</text>
+<text x="24" y="134" fill="#d6deeb">pending changes (36; run `loom ingest .` or `loom watch`):</text>
+<text x="24" y="153" fill="#d6deeb">  new      claude-plugin/.claude-plugin/plugin.json</text>
+<text x="24" y="172" fill="#d6deeb">  new      claude-plugin/.mcp.json</text>
+<text x="24" y="191" fill="#d6deeb">  new      claude-plugin/hooks/hooks.json</text>
+<text x="24" y="210" fill="#d6deeb">  new      gemini-extension/gemini-extension.json</text>
+<text x="24" y="229" fill="#d6deeb">  new      loom/audit.py</text>
+<text x="24" y="248" fill="#d6deeb">  new      loom/github_ingest.py</text>
+<text x="24" y="267" fill="#d6deeb">  new      loom/notify.py</text>
+<text x="24" y="286" fill="#d6deeb">  new      loom/onboarding.py</text>
+<text x="24" y="305" fill="#d6deeb">  new      loom/termstyle.py</text>
+<text x="24" y="324" fill="#d6deeb">  new      loom/ticket_ingest.py</text>
+<text x="24" y="343" fill="#d6deeb">  new      opencode-plugin/package-lock.json</text>
+<text x="24" y="362" fill="#d6deeb">  new      opencode-plugin/package.json</text>
+<text x="24" y="381" fill="#d6deeb">  new      opencode-plugin/src/index.ts</text>
+<text x="24" y="400" fill="#d6deeb">  new      opencode-plugin/tsconfig.json</text>
+<text x="24" y="419" fill="#d6deeb">  new      scripts/make_demo_svg.py</text>
+<text x="24" y="438" fill="#d6deeb">  new      server.json</text>
+<text x="24" y="457" fill="#d6deeb">  new      tests/test_cli_version.py</text>
+<text x="24" y="476" fill="#d6deeb">  new      tests/test_fase7.py</text>
+<text x="24" y="495" fill="#d6deeb">  new      tests/test_github_ingest.py</text>
+<text x="24" y="514" fill="#d6deeb">  new      tests/test_notify.py</text>
+<text x="24" y="533" fill="#d6deeb">  modified .github/workflows/publish.yml</text>
+<text x="24" y="552" fill="#d6deeb">  modified app/main.py</text>
+<text x="24" y="571" fill="#d6deeb">  modified loom/__init__.py</text>
+<text x="24" y="590" fill="#d6deeb">  modified loom/cli.py</text>
+<text x="24" y="609" fill="#d6deeb">  modified loom/doctor.py</text>
+<text x="24" y="628" fill="#d6deeb">  modified loom/ingest_notes.py</text>
+<text x="24" y="647" fill="#d6deeb">  modified loom/mcp_server.py</text>
+<text x="24" y="666" fill="#d6deeb">  modified loom/serverstate.py</text>
+<text x="24" y="685" fill="#d6deeb">  modified pyproject.toml</text>
+<text x="24" y="704" fill="#d6deeb">  modified tests/test_doctor.py</text>
+<text x="24" y="723" fill="#d6deeb">  modified tests/test_fase6_api.py</text>
+<text x="24" y="742" fill="#d6deeb">  modified vscode-extension/package.json</text>
+<text x="24" y="761" fill="#d6deeb">  modified vscode-extension/src/extension.ts</text>
+<text x="24" y="780" fill="#d6deeb"></text>
+<text x="24" y="799" fill="#7ee787" font-weight="bold">$ loom ask What is connected to loom/db.py? --limit 4</text>
+<text x="24" y="818" fill="#d6deeb">question: What is connected to loom/db.py?</text>
+<text x="24" y="837" fill="#d6deeb">grounded in graph via: loom/db.py</text>
+<text x="24" y="856" fill="#d6deeb">1. [Symbol] connect</text>
+<text x="24" y="875" fill="#d6deeb">   cited: VECTOR match for &#x27;loom/db.py&#x27;: loom/db.py</text>
+<text x="24" y="894" fill="#d6deeb">2. [File] loom/cli.py</text>
+<text x="24" y="913" fill="#d6deeb">   cited: loom/db.py -[IMPORTS]-&gt; loom/cli.py</text>
+<text x="24" y="932" fill="#d6deeb">3. [Memory] The Relate store lives at data/loom.rl and is opened by loom/db.py</text>
+<text x="24" y="951" fill="#d6deeb">   cited: VECTOR match for &#x27;loom/db.py&#x27;: The Relate store lives at data/loom.rl and is opened by</text>
+<text x="24" y="970" fill="#d6deeb">  loom/db.py</text>
+<text x="24" y="989" fill="#d6deeb">4. [Symbol] connect_path</text>
+<text x="24" y="1008" fill="#d6deeb">   cited: VECTOR match for &#x27;loom/db.py&#x27;: loom/db.py</text>
+<text x="24" y="1027" fill="#d6deeb"></text>
+<text x="24" y="1046" fill="#7ee787" font-weight="bold">$ loom context loom/db.py --limit 4</text>
+<text x="24" y="1065" fill="#d6deeb">context for loom/db.py:</text>
+<text x="24" y="1084" fill="#d6deeb">  0.00  [File] loom/cli.py  [IMPORTS]</text>
+<text x="24" y="1103" fill="#d6deeb">  0.00  [File] loom/doctor.py  [IMPORTS]</text>
+<text x="24" y="1122" fill="#d6deeb">  0.00  [File] loom/ingest_notes.py  [IMPORTS]</text>
+<text x="24" y="1141" fill="#d6deeb">  0.00  [File] loom/ingest_repo.py  [IMPORTS]</text>
+<text x="24" y="1160" fill="#d6deeb"></text>
+<text x="24" y="1179" fill="#7ee787" font-weight="bold">$ loom audit loom/context.py --limit 3</text>
+<text x="24" y="1198" fill="#d6deeb">2026-12-09T02:28:18+00:00  created      Context is ranked by the shortest relationship path, so each hit</text>
+<text x="24" y="1217" fill="#d6deeb">  has a reason, not just a score</text>
+<text x="24" y="1236" fill="#d6deeb"></text>
+</svg>
