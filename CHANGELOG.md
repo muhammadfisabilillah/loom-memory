@@ -6,6 +6,8 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-16
+
 ### Added
 
 - GitLab parity: `/api/webhooks/gitlab` verifies `X-Gitlab-Token`,
