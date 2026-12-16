@@ -161,7 +161,12 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 **Tujuan:** Loom muncul di tempat developer sudah bekerja, dan sumber konteksnya boleh dari mana saja — asalkan setiap integrasi **terhubung ke graph** (punya edge ke file/symbol) dan **opt-in** (lokal tetap offline-first, kredensial layanan tidak pernah disimpan di mode lokal).
 
 - [x] Visibilitas update: cek `update` opt-in di `loom doctor` (`LOOM_CHECK_UPDATES=1`, PyPI JSON + timeout 3s, peringatan berisi perintah upgrade) + guard di workflow publish bahwa tag == versi `pyproject.toml` == `loom/__init__.py` (versi masih diduplikasi di dua tempat itu; guard yang mencegah drift)
-- [ ] Publish ekstensi VS Code ke Marketplace (scaffold Fase 5 sudah ter-compile) + listing MCP registry
+- [x] Siapkan ekstensi VS Code sampai siap publish: command `ask`/`audit`/`setup` baru, README + LICENSE untuk Marketplace, `package.json` lengkap (repo, lisensi, kategori), `npm run compile` bersih, `.vsix` ter-package lokal — **publish ke Marketplace + listing MCP registry menunggu akun publisher**
+- [x] Bundel plugin Claude Code siap pakai: `.claude-plugin/plugin.json` + `.mcp.json` (server `loom mcp`) + commands (`/loom:ask`, `/loom:setup`) di `claude-plugin/` — belum terdaftar di marketplace resmi; hook SessionStart menyusul
+- [x] Bundel extension Gemini CLI siap pakai: `gemini-extension.json` (`mcpServers` = `loom mcp`) + `GEMINI.md` context di `gemini-extension/` — bisa dipasang sekarang via `gemini extensions install <github-url>`/path lokal; belum ada listing registry
+- [ ] Plugin native OpenCode (package npm/lokal `.opencode/plugins/`, API plugin V2): nilai tambah atas MCP murni adalah hooks lifecycle sesi — auto-setup saat sesi mulai, auto-inject konteks, capture transkrip di akhir sesi (memenuhi sisa Fase 5 di bawah)
+- [x] Varian install sekali-klik di manifest plugin Claude/Gemini: MCP server via `uvx --from loom-context-graph loom mcp` (syarat `uv` + Python 3.11+) — terverifikasi smoke test handshake MCP terhadap paket PyPI (`tests/test_plugin_manifests.py`); varian command `loom` polos tetap didokumentasikan untuk yang sudah terinstall
+- [ ] (Belakangan) Arsitektur plugin internal Loom: embedder/sumber ingest/notifier sebagai entry-points yang bisa ditambah pihak ketiga tanpa fork — desain besar, hanya setelah format plugin host di atas stabil
 - [x] GitHub diperdalam: ingest isi PR/issue (judul, body, review comments, issue comments via token) sebagai Memory *pending* berprovenance (`capture:github-pr`/`capture:github-issue`, `source_ref` `repo#nomor`) ter-link ke file yang disebut/file berubah; redelivery ter-dedupe; bisa dimatikan `LOOM_GITHUB_INGEST=0` (`loom/github_ingest.py`) — GitHub App tetap dievaluasi terpisah, bukan default
 - [x] GitLab parity: `/api/webhooks/gitlab` (MR + issue) untuk komentar dampak **dan** ingest pending (`capture:gitlab-mr`/`capture:gitlab-issue`), field project `gitlab_repo`; token header `X-Gitlab-Token`, fetch/post via `LOOM_GITLAB_TOKEN`
 - [x] Tiket masuk sebagai konteks: receiver webhook Jira/Linear (`/api/webhooks/tickets`, token `X-Loom-Ticket-Token`) → Memory pending berprovenance dengan `source_ref` key/identifier tiket, ter-link ke file yang disebut (`loom/ticket_ingest.py`); transkrip Slack/Teams masuk lewat jalur `.txt` yang sudah ada. Polling API Jira/Linear **belum** — webhook adalah jalur hosted resminya
@@ -196,7 +201,7 @@ Loom menjadi **memory layer lokal untuk coding agent**: agent tidak mulai dari n
 | Mgg 15–18 | Agent-native | Memory otomatis lintas agent/sesi |
 | Mgg 19–24 | Produk tim | Multi-user cloud + PR analysis |
 | Setelahnya | Vertikal (Fase 7 teknis) | `loom ask` onboarding, `loom audit`, ingest non-kode — ✅ 0.4.1 |
-| Berikutnya | Ekosistem (Fase 8) | Update-check, VS Code/MCP marketplace, GitHub/GitLab/tiket, notifikasi hosted |
+| Berikutnya | Ekosistem (Fase 8) | Update-check, VS Code/MCP marketplace, plugin Claude/Gemini/OpenCode, GitHub/GitLab/tiket, notifikasi hosted |
 | Kondisional | Monetisasi (Fase 9) | Tier tim berbayar — hanya bila ada pengguna hosted nyata |
 
 Kalau pengerjaan paruh waktu, kalikan semua durasi ±2–3×. Urutan fase jangan dibalik: distribusi → freshness → kualitas → kedalaman → otomatisasi → tim → vertikal → ekosistem.

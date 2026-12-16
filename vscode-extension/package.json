@@ -2,15 +2,23 @@
   "name": "loom-context",
   "displayName": "Loom Context",
   "description": "Show Loom graph context and memories for the active file inside VS Code.",
-  "version": "0.1.0",
+  "version": "0.4.4",
   "publisher": "muhammadfisabilillah",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muhammadfisabilillah/loom-memory.git"
+  },
   "engines": { "vscode": "^1.85.0" },
-  "categories": ["Other"],
+  "categories": ["Other", "Machine Learning"],
   "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       { "command": "loom.showContext", "title": "Loom: Show Context for Active File" },
+      { "command": "loom.ask", "title": "Loom: Ask the Codebase" },
+      { "command": "loom.audit", "title": "Loom: Decision Audit for Active File" },
+      { "command": "loom.setup", "title": "Loom: Set Up Project (setup)" },
       { "command": "loom.captureCommits", "title": "Loom: Capture Memories from Recent Commits" },
       { "command": "loom.reviewPending", "title": "Loom: Review Pending Captured Memories" }
     ],

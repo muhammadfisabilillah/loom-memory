@@ -13,5 +13,6 @@ build/
 *.bak
 node_modules/
 vscode-extension/out/
+*.vsix
 .loom-server/
 

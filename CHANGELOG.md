@@ -10,6 +10,14 @@ All notable changes to Loom are documented here. Format follows
 
 ### Added
 
+- Plugin bundles: Claude Code plugin (`claude-plugin/`: manifest +
+  `.mcp.json` + `/loom:ask` & `/loom:setup` commands) and Gemini CLI
+  extension (`gemini-extension/`: `gemini-extension.json` + context
+  file), both launching the MCP server via
+  `uvx --from loom-context-graph loom mcp` so no prior pip install is
+  needed (smoke-tested against the published package). VS Code extension
+  gains `ask`/`audit`/`setup` commands and Marketplace-ready packaging
+  (publish itself still needs the publisher account).
 - Ticket webhooks: `POST /api/webhooks/tickets?project=<id>` accepts Jira
   (ADF or plain-text descriptions) and Linear `Issue` payloads behind
   `X-Loom-Ticket-Token` (`LOOM_TICKET_WEBHOOK_TOKEN`), ingesting them as

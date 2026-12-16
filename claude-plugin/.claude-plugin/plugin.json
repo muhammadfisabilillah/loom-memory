@@ -1,0 +1,8 @@
+{
+  "name": "loom",
+  "version": "0.4.4",
+  "description": "Connected context graph for Claude Code — ask the codebase with graph citations, remember decisions, search memories, audit the timeline. Runs the Loom MCP server (context, ask, remember, search, forget, history).",
+  "author": {
+    "name": "muhammadfisabilillah"
+  }
+}

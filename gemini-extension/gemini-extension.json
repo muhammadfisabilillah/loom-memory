@@ -1,0 +1,12 @@
+{
+  "name": "loom",
+  "version": "0.4.4",
+  "description": "Connected context graph for Gemini CLI — ask the codebase with graph citations, remember decisions, search memories, audit the timeline via the Loom MCP server.",
+  "mcpServers": {
+    "loom": {
+      "command": "uvx",
+      "args": ["--from", "loom-context-graph", "loom", "mcp"]
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

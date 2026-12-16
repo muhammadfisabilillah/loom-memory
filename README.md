@@ -200,6 +200,12 @@ Restart the client afterwards; the `loom` tools then appear alongside the
 built-in ones, so the agent can call `context`, `remember`, and `search`
 without you leaving the editor.
 
+Prefer one-click bundles? Plugin/extension bundles for Claude Code
+(`claude-plugin/`), Gemini CLI (`gemini-extension/`), and VS Code
+(`vscode-extension/`, Marketplace publish pending) launch the same MCP
+server via `uvx --from loom-context-graph loom mcp` — no prior pip
+install needed (needs `uv` + Python 3.11+).
+
 ### Hosted (team) mode
 
 Run the same server with auth and per-project stores for a team:
