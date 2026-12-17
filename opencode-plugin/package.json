@@ -1,6 +1,6 @@
 {
   "name": "opencode-loom-plugin",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Loom context graph for OpenCode: registers the loom MCP server, adds /loom-ask and /loom-setup commands, injects project graph context once per session, and can capture session transcripts on idle.",
   "type": "module",
   "exports": {

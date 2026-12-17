@@ -9,7 +9,7 @@
       "name": "loom",
       "source": "./claude-plugin",
       "description": "Connected context graph for Claude Code: ask the codebase with cited graph paths, remember decisions, search memories, audit the timeline.",
-      "version": "0.4.4"
+      "version": "0.4.5"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "loom",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Connected context graph for Gemini CLI — ask the codebase with graph citations, remember decisions, search memories, audit the timeline via the Loom MCP server.",
   "mcpServers": {
     "loom": {

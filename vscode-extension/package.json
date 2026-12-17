@@ -2,7 +2,7 @@
   "name": "loom-context",
   "displayName": "Loom Context",
   "description": "Show Loom graph context and memories for the active file inside VS Code.",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "publisher": "muhammadfisabilillah",
   "license": "MIT",
   "icon": "icon.png",

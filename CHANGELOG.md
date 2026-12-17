@@ -6,7 +6,7 @@ All notable changes to Loom are documented here. Format follows
 
 ## [Unreleased]
 
-## [0.4.4] - 2026-12-16
+## [0.4.5] - 2026-12-17
 
 ### Added
 
@@ -39,6 +39,14 @@ All notable changes to Loom are documented here. Format follows
   `LOOM_NOTIFY_WEBHOOK_URL`; failures never affect the webhook response
   (`notified` reports the outcome). No built-in SMTP — point the URL at
   your own mail/chat relay.
+- Claude Code custom marketplace (`.claude-plugin/marketplace.json` at the
+  repo root, pointing at `./claude-plugin`) and a generated 128px VS Code
+  extension icon; publishing/listings still await maintainer accounts.
+
+## [0.4.4] - 2026-12-16
+
+### Added
+
 - GitLab parity: `/api/webhooks/gitlab` verifies `X-Gitlab-Token`,
   posts MR impact analysis (dry-run unless `LOOM_GITLAB_COMMENT=1`), and
   ingests MR/issue text as pending memories (`capture:gitlab-mr` /

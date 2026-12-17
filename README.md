@@ -283,7 +283,7 @@ failing `name-collision` check when it can run. Fix:
 ```bash
 python -m pip uninstall loom                              # the unrelated package
 python -m pip install --force-reinstall loom-context-graph
-loom --version                                            # expect: loom 0.4.4
+loom --version                                            # expect: loom 0.4.5
 ```
 
 On Windows, `where loom` should list the `Scripts` directory of the Python
