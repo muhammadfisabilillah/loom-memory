@@ -1,0 +1,15 @@
+{
+  "name": "loom-plugins",
+  "owner": {
+    "name": "muhammadfisabilillah"
+  },
+  "description": "Plugins by the Loom project. Add this marketplace with: claude plugin marketplace add muhammadfisabilillah/loom-memory",
+  "plugins": [
+    {
+      "name": "loom",
+      "source": "./claude-plugin",
+      "description": "Connected context graph for Claude Code: ask the codebase with cited graph paths, remember decisions, search memories, audit the timeline.",
+      "version": "0.4.4"
+    }
+  ]
+}

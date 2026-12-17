@@ -5,6 +5,7 @@
   "version": "0.4.4",
   "publisher": "muhammadfisabilillah",
   "license": "MIT",
+  "icon": "icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/muhammadfisabilillah/loom-memory.git"

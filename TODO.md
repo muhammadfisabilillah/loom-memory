@@ -125,3 +125,15 @@ terminal or from inside a coding agent.
 - [x] Fresh UI screenshot with a selected file (`docs/ui.png`)
 - [x] Plain-language context summary in the UI for non-technical users
 - [x] Final README pass (use in any project, MCP, how it works)
+
+---
+
+## Lanjutan pasca-hackathon — 2026-12-17 (dikerjakan per task, commit per task, push per fase)
+
+Urutan berdasarkan urgensi. Syarat setiap task: tes terkait hijau sebelum commit; full suite bersih sebelum rilis/merge.
+
+- [x] **T1 — Sisa persiapan publish:** `.claude-plugin/marketplace.json` (repo ini sebagai custom marketplace) + ikon 128px ekstensi VS Code di `package.json`; package ulang `.vsix` (ikon terverifikasi di dalam zip); tes manifest diperluas
+- [ ] **T2 — Rilis 0.4.5:** bump versi (pyproject + `__init__` + CHANGELOG + README), full suite, build + twine check, tag `v0.4.5`, push, publish PyPI terverifikasi, upgrade `loom` global
+- [ ] **T3 — Prompt update website:** perbarui `PROMPT_UPDATE_WEBSITE.md` ke fakta 0.4.5 (notifikasi + tiket kini boleh diklaim; plugin = bundel siap, listing menunggu akun)
+- [ ] **T4 — Merge ke `main`:** fast-forward `dev` → `main`, push, CI hijau di Python 3.11 + 3.12, kembali ke `dev`, working tree bersih
+- [ ] **T5 — Ditunda (butuh akun/keputusanmu, dipersiapkan hanya bila diminta):** publish Marketplace VS Code, `mcp-publisher publish`, npm publish plugin OpenCode, listing Claude resmi, arsitektur plugin internal, screencast GIF/video

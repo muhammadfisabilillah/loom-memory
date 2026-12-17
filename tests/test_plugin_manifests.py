@@ -114,6 +114,26 @@ class ClaudeHookAndDemoAssetTest(unittest.TestCase):
         self.assertIn("$ loom status", svg)
 
 
+class ClaudeMarketplaceTest(unittest.TestCase):
+    def test_marketplace_points_at_local_plugin(self):
+        market = _load(ROOT / ".claude-plugin" / "marketplace.json")
+        self.assertEqual(market["owner"]["name"], "muhammadfisabilillah")
+        entry = market["plugins"][0]
+        self.assertEqual(entry["name"], "loom")  # must match plugin.json name
+        plugin_dir = ROOT / entry["source"].removeprefix("./")
+        manifest = _load(plugin_dir / ".claude-plugin" / "plugin.json")
+        self.assertEqual(manifest["name"], entry["name"])
+        self.assertEqual(entry["version"], __version__)
+
+    def test_vscode_icon_is_a_real_128px_png(self):
+        icon = ROOT / "vscode-extension" / "icon.png"
+        data = icon.read_bytes()
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        # IHDR width/height are big-endian uint32 at fixed offsets 16/20.
+        self.assertEqual(int.from_bytes(data[16:20], "big"), 128)
+        self.assertEqual(int.from_bytes(data[20:24], "big"), 128)
+
+
 @unittest.skipUnless(shutil.which("uvx"), "uvx not installed (plugin one-click path)")
 class UvxLaunchSmokeTest(unittest.TestCase):
     def test_manifest_command_starts_an_mcp_server_with_ask_tool(self):
